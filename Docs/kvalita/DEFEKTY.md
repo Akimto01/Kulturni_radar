@@ -112,7 +112,7 @@ Správu boardu a BACKLOGu pro všechna issues (nejen bug) hlídá druhý skript 
 | [#49](https://github.com/Akimto01/Kulturni_radar/issues/49) | Sledovaná města: běh narazí na limit 6 min, přepočet počasí se nespustí a selhání se nenahlásí | S3 | P2 | Živá kontrola | Uzavřený |
 | [#50](https://github.com/Akimto01/Kulturni_radar/issues/50) | Server neověřuje identitu uživatele u zápisových akcí: stačí veřejné `uzivatelId` | S2 | P4 | Analýza nebo review | Potvrzený |
 | [#4](https://github.com/Akimto01/Kulturni_radar/issues/4) | Cloudflare: crawlery GPTBot a ClaudeBot blokované, `robots.txt`, `sitemap.xml` a `favicon.svg` se na kulturniradar.cz neservírují (doplněno 29. 10. při kontrole úplnosti) | S4 | P4 | Živá kontrola | Uzavřený |
-| [#71](https://github.com/Akimto01/Kulturni_radar/issues/71) | Fuzzy slučování nechytí duplicity akcí se shodným nebo podobným názvem | S3 | P3 | Živá kontrola | Ověřuje se |
+| [#71](https://github.com/Akimto01/Kulturni_radar/issues/71) | Fuzzy slučování nechytí duplicity akcí se shodným nebo podobným názvem | S3 | P3 | Živá kontrola | Uzavřený |
 | [#72](https://github.com/Akimto01/Kulturni_radar/issues/72) | Stálá místa mají zastaralou sezónní otevírací dobu | S3 | P3 | Živá kontrola | Uzavřený |
 | [#73](https://github.com/Akimto01/Kulturni_radar/issues/73) | Akce hlášená jako změněná v po sobě jdoucích dnech bez skutečné změny | S4 | P4 | Živá kontrola | Uzavřený |
 | [#77](https://github.com/Akimto01/Kulturni_radar/issues/77) | Popup pinu u okraje mapy se hned po otevření zavře (autoPan vyvolá movestart) | S3 | P2 | Automatický test (E2E nebo API) | Uzavřený |
@@ -153,6 +153,7 @@ změnilo, aby se to neopakovalo.
 | #50 | Jednotkový test zápisových API nebo review API | E2E testy běží vždy přihlášené (Suite Setup se přihlašuje PINem), takže chybějící ověření u zápisů neuvidí; jednotkové testy zápisových API autorizaci neměly v zadání a ověřovaly jen správnost zápisu | otevřeno; po opravě test odmítnutí zápisu bez ověření |
 | #4 | Živá kontrola po nasazení (curl na `robots.txt`, `sitemap.xml`, `favicon.svg`) | RF ani API testy `robots.txt` a statické soubory nekontrolují; příčina byla v nastavení Cloudflare (Pages servíroval SPA fallback, Managed content v `robots.txt`), ne v kódu | Vyřešeno mimo kód mezi 10. a 20. 11. 2026 (přesná změna nedohledatelná), ověřeno ručně v dashboardu 20. 11.; nový test se nezakládá (nízké riziko, mimo appku) |
 | #73 | Jednotkový test opakovaných běhů porovnání akcí | Testy v3.42 ověřovaly změnu dat u jedné dvojice, ne opakované běhy se stejnou akcí pod rotujícím názvem od AI; odhalila to až živá kontrola denních přehledů | Úzká definice změny i pro nejistou fuzzy shodu (v3.62), test „rotující varianta názvu (#73)“ |
+| #71 | Jednotkový test párování akcí přes opakované běhy | Testy ověřovaly jednu dvojici záznamů, ne opakované běhy s variantami názvů od AI (prakticky shodný název, jiný začátek vícedenní akce, přeformulovaný název, znovu použité ID); odhalila to živá kontrola přehledů a samotestu | Párování v3.56–v3.62 a aliasy velkých akcí v3.66 s testy na reálných dvojicích z produkce včetně negativních, ruční mutace a Stryker |
 
 ### Co z toho plyne
 
