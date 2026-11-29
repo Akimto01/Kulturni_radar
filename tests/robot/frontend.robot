@@ -680,7 +680,8 @@ Každá karta akce má ikonu Oblíbené a ikonu Navštívené
     ...                automatický nedělní běh, protože nic nemutuje.
     ...                Dávka 9 (AUDIT-SOULADU-TESTU): nejdřív se čeká na kartu (jinak
     ...                `0 != 1` i při jen pomalém načtení) a kontroluje se každá karta,
-    ...                ne jen první.
+    ...                ne jen první. Počet ikon se navíc rovná počtu karet, takže
+    ...                neprojde ani karta s ikonou dvakrát (podle AI revize, #92).
     Wait For Elements State    ${FRAME} .karta >> nth=0    visible    timeout=15s
     ${karet}=    Get Element Count    ${FRAME} .karta
     ${bez_hvezdy}=    Get Element Count    ${FRAME} .karta:not(:has(.ikona-oznaceni.hvezda))
@@ -689,6 +690,10 @@ Každá karta akce má ikonu Oblíbené a ikonu Navštívené
     ...    msg=Z ${karet} karet nemá ikonu ★ aspoň jedna
     Should Be Equal As Integers    ${bez_fajfky}    0
     ...    msg=Z ${karet} karet nemá ikonu ✓ aspoň jedna
+    Get Element Count    ${FRAME} .karta .ikona-oznaceni.hvezda    ==    ${karet}
+    ...    message=Ikon ★ má být přesně tolik jako karet (${karet}), jinak má některá karta ikonu dvakrát
+    Get Element Count    ${FRAME} .karta .ikona-oznaceni.fajfka    ==    ${karet}
+    ...    message=Ikon ✓ má být přesně tolik jako karet (${karet}), jinak má některá karta ikonu dvakrát
 
 Chip Oblíbené filtruje bez zápisu do tabulky
     [Tags]    filtr
