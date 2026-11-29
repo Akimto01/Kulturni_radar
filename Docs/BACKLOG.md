@@ -149,7 +149,7 @@ Poznámka: pořadí není striktní závazek, jen doporučení podle cílů, zá
 
 ## Testovací dluh
 - Sledovat: u Punkevní jeskyně chybí v přehledech počasí, obec 'Blansko (Moravský kras)' se závorkou se nejspíš nedá geokódovat.
-- Sledovat: minimatch v tests/mutace (tranzitivně přes Stryker a glob), oprava jen v major 11; alert ponechán otevřený, vrátit se při vydání Strykeru s minimatch 11+. Jen vývojový nástroj, vstupy jsou vlastní vzory. (Dependabot alert 28, GHSA-g3hv-75wg-m249, ověřeno 29. 11. 2026: v řadě 10.x oprava není, 11.0.1+ mimo rozsah Strykeru ~10.2.4 a glob ^10.2.2)
+- Sledovat: minimatch v tests/mutace (tranzitivně přes Stryker a glob), oprava jen v major 11; alert ponechán otevřený, vrátit se při vydání Strykeru s minimatch 11+. Jen vývojový nástroj, vstupy jsou vlastní vzory. (Dependabot alert 28, ověřeno 29. 11. 2026: v řadě 10.x oprava není, oprava jen v major řadě mimo rozsah Strykeru a glob)
 - Sledovat: lokální RF běh visí po posledním testu na Suite Teardown (13. 11. 2026 třikrát, Windows, Browser Library); v CI se neděje. Zjistit příčinu (Close Browser, otevřené procesy node/chrome).
 - Sledovat: test „Sekce stálých míst existuje“ spadl 13. 11. 2026 v ručním CI běhu 43514270130 (TimeoutError 15 s na `#mista-sekce .misto-karta`), jednorázově po večeru s mnoha nasazeními a běhy; při opakování ve 2 ze 3 běhů vyšetřit.
 - Echo adresy Apps Scriptu v output.xml API testů (8 starších testů, 1× na test); report je veřejný na Pages, adresy jsou krátkodobé. Zvážit Log Level NONE kolem GET nebo maskování v kontrole úniku.
