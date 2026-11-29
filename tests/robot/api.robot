@@ -80,45 +80,71 @@ Events vrací akce s validními českými datumy
     [Tags]    smoke    regrese    api
     [Documentation]    Regresní test bugů v3.2–3.3: datumOd nesmí být
     ...                sériové číslo (46156) ani anglický Date string.
-    ${r}=    GET    ${BASE_URL}    params=api=events
-    Status Should Be    200    ${r}
-    ${j}=    Set Variable    ${r.json()}
-    Should Be True    ${j}[ok]
-    ${pocet}=    Get Length    ${j}[akce]
-    Should Be True    ${pocet} >= 1    Databáze nemá být prázdná
-    FOR    ${akce}    IN    @{j}[akce]
-        Should Not Be Empty    ${akce}[nazev]
-        Should Match Regexp    ${akce}[datumOd]    ${DATUM_RE}
-        ...    msg=datumOd „${akce}[datumOd]“ u „${akce}[nazev]“ není české datum
+    ...                Chyba #17 postihla hlavně jiná města než výchozí, proto se
+    ...                kontrolují všechny profily z `?api=meta` (i s diakritikou).
+    ...                Profil bez akcí je v pořádku (nové město), ale aspoň jeden
+    ...                profil akce mít musí.
+    ${profily}=    Načíst názvy profilů
+    VAR    ${celkem}=    ${0}
+    FOR    ${profil}    IN    @{profily}
+        ${j}=    Načíst events profilu    ${profil}
+        FOR    ${akce}    IN    @{j}[akce]
+            Should Not Be Empty    ${akce}[nazev]    msg=Akce bez názvu v profilu „${profil}“
+            Should Match Regexp    ${akce}[datumOd]    ${DATUM_RE}
+            ...    msg=datumOd „${akce}[datumOd]“ u „${akce}[nazev]“ (profil „${profil}“) není české datum
+        END
+        ${celkem}=    Evaluate    ${celkem} + len($j['akce'])
     END
+    Should Be True    ${celkem} >= 1    Databáze nemá být prázdná (žádný profil nemá akce)
 
 Events obsahují pole lat/lng pro souřadnice (v3.14)
     [Tags]    mapa    api
     [Documentation]    Schema check – lat/lng musí být v odpovědi přítomné
     ...    klíče (hodnota null, dokud se lokalita ještě negeokódovala na
     ...    pozadí po dalším běhu kontroly). Chytí regresi, kdyby pole zmizelo.
-    ${r}=    GET    ${BASE_URL}    params=api=events
-    ${j}=    Set Variable    ${r.json()}
-    ${prvni}=    Set Variable    ${j}[akce][0]
-    Dictionary Should Contain Key    ${prvni}    lat
-    Dictionary Should Contain Key    ${prvni}    lng
+    ...    Kontroluje každou akci aktivního profilu, ne jen první; prázdný
+    ...    seznam je selhání se srozumitelnou hláškou, ne IndexError.
+    ${aktivni}=    Načíst aktivní profil
+    ${j}=    Načíst events profilu    ${aktivni}
+    Should Not Be Empty    ${j}[akce]    Aktivní profil „${aktivni}“ nemá žádné akce, schéma nelze ověřit
+    FOR    ${akce}    IN    @{j}[akce]
+        Dictionary Should Contain Key    ${akce}    lat    msg=Akce „${akce}[nazev]“ nemá klíč lat
+        Dictionary Should Contain Key    ${akce}    lng    msg=Akce „${akce}[nazev]“ nemá klíč lng
+    END
 
 Events umí filtrovat podle profilu
     [Tags]    api
-    ${r}=    GET    ${BASE_URL}    params=api=events&profil=Ostrava
-    Status Should Be    200    ${r}
-    ${j}=    Set Variable    ${r.json()}
-    Should Be True    ${j}[ok]
-    Should Be Equal    ${j}[profil]    Ostrava
+    [Documentation]    Ověřuje obsah, ne jen echo `profil`: odpověď každého profilu nese
+    ...    jeho název a žádné dva profily s neprázdnými akcemi nevracejí identickou množinu
+    ...    `id` (rozbitý filtr by vrátil všude totéž). Jednotlivé `id` se mezi profily opakovat
+    ...    smí: je to slug z data a názvu akce, ne UUID řádku, a stejná akce může legitimně
+    ...    patřit do dvou profilů (sousední města). Profily se berou z `?api=meta`, takže test
+    ...    nemá natvrdo jedno město a pokryje i názvy s diakritikou.
+    ${profily}=    Načíst názvy profilů
+    VAR    &{mnoziny}=    &{EMPTY}
+    FOR    ${profil}    IN    @{profily}
+        ${j}=    Načíst events profilu    ${profil}
+        Should Be Equal    ${j}[profil]    ${profil}
+        ${ids}=    Evaluate    '|'.join(sorted(str(a['id']) for a in $j['akce']))
+        IF    $ids == ''    CONTINUE
+        ${shodne}=    Evaluate    [p for p, s in $mnoziny.items() if s == $ids]
+        Should Be Empty    ${shodne}
+        ...    msg=Profil „${profil}“ vrací stejnou množinu akcí jako ${shodne}, filtr profilu nefunguje
+        Set To Dictionary    ${mnoziny}    ${profil}=${ids}
+    END
 
 Places vrací stálá místa se skóre
     [Tags]    api
-    ${r}=    GET    ${BASE_URL}    params=api=places
-    Status Should Be    200    ${r}
-    ${j}=    Set Variable    ${r.json()}
-    Should Be True    ${j}[ok]
-    ${pocet}=    Get Length    ${j}[mista]
-    Should Be True    ${pocet} >= 1    MÍSTA mají být naplněná
+    [Documentation]    Obsah míst ve všech profilech: každé místo má název, typ a číselné
+    ...    skóre a seznam je seřazený sestupně podle skóre. Profil bez míst je v pořádku,
+    ...    ale aspoň jeden profil místa mít musí.
+    ${profily}=    Načíst názvy profilů
+    VAR    ${celkem}=    ${0}
+    FOR    ${profil}    IN    @{profily}
+        ${pocet}=    Ověřit místa profilu    ${profil}
+        ${celkem}=    Evaluate    ${celkem} + ${pocet}
+    END
+    Should Be True    ${celkem} >= 1    MÍSTA mají být naplněná (žádný profil nemá místa)
 
 Neznámý endpoint vrací chybu, ne pád
     [Tags]    api
@@ -218,6 +244,62 @@ Přihlášení přes API: správný PIN testovacího profilu
 
 
 *** Keywords ***
+Načíst názvy profilů
+    [Documentation]    Vrátí seznam názvů profilů z `?api=meta` (i s diakritikou).
+    ${r}=    GET    ${BASE_URL}    params=api=meta
+    Status Should Be    200    ${r}
+    ${profily}=    Evaluate    [p['profil'] for p in $r.json()['profily']]
+    Should Not Be Empty    ${profily}    Meta nevrací žádný profil
+    RETURN    ${profily}
+
+Ověřit místa profilu
+    [Documentation]    GET `?api=places&profil=<profil>`: ok, echo profilu, každé místo má název,
+    ...    typ a číselné skóre, seznam je seřazený sestupně podle skóre. Vrátí počet míst.
+    [Arguments]    ${profil}
+    ${r}=    GET    ${BASE_URL}    params=${{ {'api': 'places', 'profil': $profil} }}
+    Status Should Be    200    ${r}
+    ${j}=    Set Variable    ${r.json()}
+    Should Be True    ${j}[ok]
+    Should Be Equal    ${j}[profil]    ${profil}
+    VAR    ${predchozi}=    ${None}
+    FOR    ${misto}    IN    @{j}[mista]
+        Ověřit místo    ${misto}    ${profil}    ${predchozi}
+        VAR    ${predchozi}=    ${misto}[skore]
+    END
+    ${pocet}=    Get Length    ${j}[mista]
+    RETURN    ${pocet}
+
+Ověřit místo
+    [Documentation]    Místo má název, typ a číselné skóre, které není vyšší než skóre předchozího
+    ...    místa (seznam je sestupně seřazený). Pro první místo je `\${predchozi}` None.
+    [Arguments]    ${misto}    ${profil}    ${predchozi}
+    Should Not Be Empty    ${misto}[nazev]    msg=Místo bez názvu v profilu „${profil}“
+    Should Not Be Empty    ${misto}[typ]    msg=Místo „${misto}[nazev]“ bez typu (profil „${profil}“)
+    Should Be True    isinstance($misto['skore'], (int, float))
+    ...    msg=Skóre místa „${misto}[nazev]“ (profil „${profil}“) není číslo
+    IF    $predchozi is not None
+        Should Be True    $predchozi >= $misto['skore']
+        ...    msg=Místa profilu „${profil}“ nejsou seřazená podle skóre (u „${misto}[nazev]“)
+    END
+
+Načíst aktivní profil
+    [Documentation]    Vrátí název aktivního profilu z `?api=meta`.
+    ${r}=    GET    ${BASE_URL}    params=api=meta
+    Status Should Be    200    ${r}
+    ${aktivni}=    Set Variable    ${r.json()}[aktivniProfil]
+    Should Not Be Empty    ${aktivni}
+    RETURN    ${aktivni}
+
+Načíst events profilu
+    [Documentation]    GET `?api=events&profil=<profil>` (parametr kóduje requests, takže funguje
+    ...    i diakritika), ověří stav 200 a ok=true a vrátí JSON.
+    [Arguments]    ${profil}
+    ${r}=    GET    ${BASE_URL}    params=${{ {'api': 'events', 'profil': $profil} }}
+    Status Should Be    200    ${r}
+    ${j}=    Set Variable    ${r.json()}
+    Should Be True    ${j}[ok]    Events profilu „${profil}“ vrátily ok=false
+    RETURN    ${j}
+
 Poslat login POST
     [Documentation]    POST `akce: login` na \${BASE_URL} a vrátí zúžený slovník ok/error/id/jmeno
     ...    a příznaky ma_pin/ma_pinHash (zbytek odpovědi, např. ntfy téma, se nevrací).
