@@ -23,7 +23,7 @@ const f = nactiFrontendFunkce([
   'jeViditelnaVSeznamu_', 'filtrovatKategorii_', 'filtrovatOblibenaMista_', 'akceProMapu_',
   'dostupnePodkategorie_', 'filtrovatPodkategorii_',
   'viditelneProfily_', 'testovaciProfilyPovoleny_',
-  'hlaskaPrazdnehoStavuProProfil_',
+  'hlaskaPrazdnehoStavuProProfil_', 'stavPrazdnehoStavuProProfil_', 'podkategorieProAtribut_',
   'akceDnePodleData_', 'seskupitPodleSouradnic_', 'sestavPopupDataMapy_',
   'vypocitejPoziciTooltipuKalendare_',
   'klicSouradnic_', 'sestavSeznamMist_', 'prepnoutVyberPinu_',
@@ -1555,6 +1555,23 @@ test('v3.62: hlaskaPrazdnehoStavuProProfil_ – zobrazený prohledaný profil hl
 test('v3.62: hlaskaPrazdnehoStavuProProfil_ – před prvním načtením (zobrazený prázdný) použije startovní profil', () => {
   assert.match(f.hlaskaPrazdnehoStavuProProfil_(KONTROLY_PROFILU_, '', 'Brno'), /naposledy zkontrolováno/);
   assert.equal(f.hlaskaPrazdnehoStavuProProfil_(null, 'Brno', 'Brno'), 'Tohle město appka ještě nikdy neprohledala.');
+});
+
+test('v3.68: stavPrazdnehoStavuProProfil_ – nikdy neprohledané město = neprohledano, prohledané = prazdny-filtr', () => {
+  assert.equal(f.stavPrazdnehoStavuProProfil_(KONTROLY_PROFILU_, 'Česká Lípa', 'Brno'), 'neprohledano');
+  assert.equal(f.stavPrazdnehoStavuProProfil_(KONTROLY_PROFILU_, 'Brno', 'Praha'), 'prazdny-filtr');
+});
+
+test('v3.68: stavPrazdnehoStavuProProfil_ – před prvním načtením použije startovní profil, bez mapy kontrol = neprohledano', () => {
+  assert.equal(f.stavPrazdnehoStavuProProfil_(KONTROLY_PROFILU_, '', 'Brno'), 'prazdny-filtr');
+  assert.equal(f.stavPrazdnehoStavuProProfil_(null, 'Brno', 'Brno'), 'neprohledano');
+});
+
+test('v3.68: podkategorieProAtribut_ – podkategorie oddělené svislítkem, bez podkategorie prázdný řetězec', () => {
+  assert.equal(f.podkategorieProAtribut_({ podkategorie: ['street art', 'jazz/blues'] }), 'street art|jazz/blues');
+  assert.equal(f.podkategorieProAtribut_({ podkategorie: ['dětský'] }), 'dětský');
+  assert.equal(f.podkategorieProAtribut_({ podkategorie: [] }), '');
+  assert.equal(f.podkategorieProAtribut_({}), '');
 });
 
 test('v3.62: nactiAkce – zobrazený profil se nastaví jen z aktuální odpovědi, zastaralá ho nepřepíše', async () => {

@@ -1,5 +1,13 @@
 # Changelog
 
+## Index.html v3.68 a testy: dávka 8 (#34) – 29. 11. 2026
+- **Index.html v3.68** (frontend, backend beze změny): `#status` má atribut `data-stav` (`nacitani`, `neprohledano`, `prazdny-filtr`, `prazdny-seznam`, `chyba`) a karta `.karta` atribut `data-podkat` (podkategorie oddělené svislítkem, bez podkategorie prázdný řetězec), takže testy nezávisí na textu hlášek ani na konkrétních datech. Nové čisté funkce `stavPrazdnehoStavuProProfil_` a `podkategorieProAtribut_` (+3 testy, frontend 215).
+- **RF frontend:** pryč všechny textové selektory (baseline `text_selektory` 11 → 0, `nth_selektory` 49 → 46), kategorie se berou z chipů (`data-kat`) místo natvrdo „koncerty“ a „festivaly“. `Ověřit filtr chipu a návrat` uznává jako prázdný stav i `prazdny-seznam` (speciální pohled jako ❓ Neověřeno).
+- **Klik na podkategorii-chip:** dvojici kategorie a podkategorie vybírá podle dat před kliknutím (počty karet s `data-podkat`, první dvojice s 1 <= očekávaný < počet kategorie), žádná taková = Skip If. Po kliku vyžaduje přesně očekávaný počet karet, druhý klik návrat. O SKIPu tak nerozhoduje chování filtru.
+- **Přepnutí na město s diakritikou:** město s daty určí přímý dotaz na API (`?api=events` a `?api=places`, proto `RequestsLibrary` ve frontend.robot). Žádné město s diakritikou s daty = Skip If (stav dat), selhání jen když město data má a appka nezobrazí akce ani stálá místa. Vyřešena položka BACKLOGu o výběru Plzně.
+- **AI revize (#92) odhalila dvě vady v návrhu pilota:** test podkategorie rozhodoval o SKIPu podle výsledku testovaného filtru (a za zúžení bral i nulu), test diakritiky by při městech bez dat falešně padal. Obě opraveny před merge.
+- **Ověření proti náhledu větve na Cloudflare:** 13 testů `filtr` a `regrese` PASS (podkategorie koncerty / „elektronika/DJ“, očekávané 2 karty z 20, filtr přesně 2; město s daty Plzeň; selektory s `:is(...)` a s čárkou fungují). Docs: AUDIT-SOULADU-TESTU (dávka 8), BACKLOG.
+
 ## Docs: AI revize v pilotu, krok 3 (#92) – 29. 11. 2026
 - **PROVOZ.md (sekce Pilot):** jednorázové nastavení (OpenAI: kredit, měsíční limit útraty a klíč; Gemini: klíč z AI Studia a vědomé rozhodnutí z 28. 11. 2026, že bezplatná úroveň smí data použít k tréninku; secrets a proměnné modelů v GitHubu) a jak číst revizi v PR včetně lokálního `--lokalne` u bezpečnostních nálezů.
 - **README (Externí služby a API):** OpenAI API a Gemini API. **SKILL.md (obě kopie):** AI revize při review PR z pilotu. **`mapa-kod-dokumentace.json`:** `.github/scripts/ai-revize*` → PROVOZ.md.
