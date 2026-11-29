@@ -1,5 +1,12 @@
 # Changelog
 
+## Testy: dávka 7 sjednocení s architekturou, API třídy vstupů (#34) – 29. 11. 2026
+- `api.robot`: testy Events s datumy, Events profilu a Places procházejí všechny profily z `?api=meta` (včetně názvů s diakritikou) místo jednoho výchozího nebo natvrdo Ostravy. Místa kontrolují název, typ, číselné skóre a řazení, test lat/lng kontroluje všechny akce aktivního profilu.
+- **Aserce filtru profilu** (úprava při review): pilot hlídal, že se žádné `id` akce neobjeví ve dvou profilech, s předpokladem, že `id` je UUID řádku. Ve skutečnosti je to slug z data a názvu a stejná akce může legitimně patřit do dvou profilů. Test teď hlídá, že žádné dva profily s neprázdnými akcemi nevracejí identickou množinu `id` (rozbitý filtr by vrátil všude totéž); dokumentace testu opravena.
+- Počet testů beze změny (13), verze beze změny (jen testy). Pilot běh 11 (46296337997).
+- Dokumentace: AUDIT-SOULADU-TESTU.md (stav dávky 7), BACKLOG (dávka 7 přeškrtnuta).
+- **Testy:** živý běh rf-tests.yml na větvi PR (46298058524): všechny čtyři upravené testy PASS (Events s datumy, lat/lng, filtr profilu, Places), API 13/13, frontend 52 + 1 SKIP (podkategorie), iframe 4/4, kontrola úniku zelená.
+
 ## Docs: 3 screenshoty v README (#14) – 29. 11. 2026
 - README, sekce „Co appka umí“, podsekce Ukázky: seznam akcí s filtry, mapa s otevřeným popupem pinu (desktop 1280×900) a kalendář s náhledem akcí dne (mobil 412×900), v `Docs/media/`.
 - Snímky vznikají úlohami Robot Framework `Docs/media/screenshoty.robot` (`*** Tasks ***`, mimo `tests/robot/`, takže se nepočítají do testů, dry runu ani lintu): jen čtení produkce v anonymním režimu, bez přihlášení. Mapa se zmenšuje kvantováním barev (ImageMagick, 932 → 313 kB).
