@@ -115,19 +115,22 @@ Events obsahují pole lat/lng pro souřadnice (v3.14)
 Events umí filtrovat podle profilu
     [Tags]    api
     [Documentation]    Ověřuje obsah, ne jen echo `profil`: odpověď každého profilu nese
-    ...    jeho název a sady akcí různých profilů se nepřekrývají (id akce je UUID jednoho řádku,
-    ...    řádek patří jednomu profilu). Profily se berou z `?api=meta`, takže test nemá
-    ...    natvrdo jedno město a pokryje i názvy s diakritikou.
+    ...    jeho název a žádné dva profily s neprázdnými akcemi nevracejí identickou množinu
+    ...    `id` (rozbitý filtr by vrátil všude totéž). Jednotlivé `id` se mezi profily opakovat
+    ...    smí: je to slug z data a názvu akce, ne UUID řádku, a stejná akce může legitimně
+    ...    patřit do dvou profilů (sousední města). Profily se berou z `?api=meta`, takže test
+    ...    nemá natvrdo jedno město a pokryje i názvy s diakritikou.
     ${profily}=    Načíst názvy profilů
-    VAR    &{videna}=    &{EMPTY}
+    VAR    &{mnoziny}=    &{EMPTY}
     FOR    ${profil}    IN    @{profily}
         ${j}=    Načíst events profilu    ${profil}
         Should Be Equal    ${j}[profil]    ${profil}
-        FOR    ${akce}    IN    @{j}[akce]
-            Dictionary Should Not Contain Key    ${videna}    ${akce}[id]
-            ...    msg=Akce „${akce}[nazev]“ se vrátila ve dvou profilech (druhý: „${profil}“), filtr profilu nefunguje
-            Set To Dictionary    ${videna}    ${akce}[id]=${profil}
-        END
+        ${ids}=    Evaluate    '|'.join(sorted(str(a['id']) for a in $j['akce']))
+        IF    $ids == ''    CONTINUE
+        ${shodne}=    Evaluate    [p for p, s in $mnoziny.items() if s == $ids]
+        Should Be Empty    ${shodne}
+        ...    msg=Profil „${profil}“ vrací stejnou množinu akcí jako ${shodne}, filtr profilu nefunguje
+        Set To Dictionary    ${mnoziny}    ${profil}=${ids}
     END
 
 Places vrací stálá místa se skóre
