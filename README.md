@@ -47,6 +47,10 @@ Počty v této tabulce hlídá CI (skript `.github/scripts/kontrola-poctu-testu.
 
 Pokrytí řádků backendu jednotkovými testy: 92,1 % (k 3. 11. 2026, měří CI v jobu `node-testy` a hlídá práh: pokles pod baseline v `.github/scripts/baseline-pokryti.json` shodí CI, ratchet, #38). Pokrytí frontendu (`node tests/pokryti-frontendu.js`, k 29. 10. 2026): 98,9 % řádků ve vykrojených funkcích (57 ze 113), 25,3 % celého skriptu `Index.html`, protože zbytek pokrývají jen E2E testy.
 
+Ukázka běhu nezapisujících E2E testů proti produkci (filtry, kalendář a mapa, záznam Browser Library zpomalený 1,5×, 29. 11. 2026):
+
+![Běh E2E testů Robot Framework proti kulturniradar.cz](Docs/media/beh-testu.gif)
+
 ## Jak pracuji
 
 - **Každá oprava má diagnózu, test a živé ověření.** Nejdřív příčina (ne příznak),
