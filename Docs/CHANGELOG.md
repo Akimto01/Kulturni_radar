@@ -1,5 +1,11 @@
 # Changelog
 
+## Testy: dávka 6 sjednocení s architekturou, teardown zápisového testu notifikací (#34) – 29. 11. 2026
+- Zápisový test notifikací (vygenerování ntfy tématu a uložení) má `[Teardown]` `Vrátit notifikace testovacího profilu po selhání`, který po selhání obnoví stránku a vypne kanál ntfy testovacího profilu, takže pád uprostřed cyklu nezanechá zapnutý kanál s tématem (audit, skupina 7).
+- Ostatní dialogové testy (skupina 8: profil, zaškrtnutí kanálu, neplatný stav) mění jen stav na klientovi a po selhání je zahodí suite-level teardown z dávky 1 reloadem, beze změny kódu.
+- Bez změny backendu a frontendu, verze beze změny. Pilot běh 10 (46291288171).
+- **Testy:** bez změny počtu (Node 503 + 212, RF 66). Živý běh na větvi PR (46293539068 a po zkoušce znovu 46294320047): test notifikací PASS, frontend 52 + 1 SKIP (podkategorie), API 13/13, iframe 4/4, kontrola úniku zelená. Zkouška větve selhání na dočasné větvi (46293939086, `Fail` hned po uložení zapnutého kanálu): test notifikací FAIL se zprávou zkoušky, teardown PASS ve větvi „kanál zapnutý“ (vypnul a uložil), ostatní testy PASS; následný běh na větvi PR test notifikací prošel od vypnutého kanálu.
+
 ## Docs: GIF z běhu testů v README (#14) – 29. 11. 2026
 - README (sekce Testy v číslech) má GIF `Docs/media/beh-testu.gif` z běhu nezapisujících E2E testů proti produkci: filtry, stálá místa, kalendář, mapa s popupem a zvýraznění karty (~15 s, 800 px, 4,5 MB).
 - Vznik: lokální běh `--include filtrORkalendarORmapa --exclude zapisORkrehky` (14 testů, 13 PASS, 1 SKIP podkategorie) s nahráváním videa Browser Library v dočasné kopii sady mimo repo, převod přes ffmpeg, záznam zpomalený 1,5×.
