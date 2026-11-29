@@ -1,5 +1,10 @@
 # Changelog
 
+## Testy: dávka 9 auditu souladu (#34), názvy a existenční aserce – 29. 11. 2026
+- Pět frontend testů (Hlavička, Přepínač profilů, Chipy kategorií, Sekce stálých míst, Karty mají ikony) má název s očekávaným výsledkem a silnější aserce: volby přepínače a chipy kategorií se porovnávají s `?api=meta`, hlavička čeká na viditelnost prvků, test ikon čeká na kartu a kontroluje všechny karty. Nové klíčové slovo `Načíst meta z API`.
+- **Podle AI revize (#92):** test ikon navíc vyžaduje, aby počet ikon ★ i ✓ byl přesně roven počtu karet, takže neprojde ani karta s ikonou dvakrát.
+- Beze změny aplikace (backend i `Index.html` bez bumpu verze), počty testů beze změny (718 Node, 53 frontend RF). Baseline lintu Robocop 103 → 100 (DOC02). Ověřeno živým během `rf-tests.yml` 46315697773 na větvi proti produkci: API 13/13, frontend 53/53, iframe 4/4.
+
 ## CI: pilot spouští lint před shrnutím (#34) – 29. 11. 2026
 - **Proč:** běhy 9 a 13 pilota (#34) spadly až v CI na DEPR05 (`Set Variable` místo `VAR`), pilot lint sám nespouštěl.
 - **`claude-pilot.yml`:** prompt ukládá před shrnutím spustit i `python3 .github/scripts/kontrola-lintu.py` z kořene repa (skript píše reporty jen do dočasného adresáře, `cd` by `--allowedTools` stejně nepustily), hlídat každé pravidlo zvlášť a v RF psát proměnné přes `VAR`. Python, RF a nástroje lintu se instalují už před krokem Claude Code (dřív až v kroku kontrol, lint by v promptu spadl na chybějící robocop). PROVOZ.md, sekce Pilot.

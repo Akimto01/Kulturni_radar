@@ -96,7 +96,7 @@ Pořadí podle dopadu: nejdřív dávka 1 (zastaví kaskádové pády), pak 2, 3
 | 6 | Notifikace a dialogy: teardown | 217, 150, 167, 194 | 45 min | hotovo 29. 11. 2026 (čeká na ověření v CI) |
 | 7 | API třídy vstupů: datumy přes víc profilů, obsah místo echa | api 55, 82, 90, 71 | 1 až 1,5 h | hotovo 29. 11. 2026 (ověřeno živým během rf-tests.yml 46298058524) |
 | 8 | B5.5 a textové selektory: místa u diakritiky, `data-kat`, `data-stav` (Index.html) | 59, 345, 391, 406 | 1,5 h | hotovo 29. 11. 2026 (ověřeno živým během rf-tests.yml 46312412248 po nasazení Index.html v3.68) |
-| 9 | Názvy a existenční aserce | 21, 297, 340, 464, 582 | 1 h | čeká |
+| 9 | Názvy a existenční aserce | 21, 297, 340, 464, 582 | 1 h | hotovo 29. 11. 2026 (čeká na ověření v CI) |
 | 10 | Revize tagu `krehky`: odebrat u sedmi testů, u ponechaných doplnit „Příčina nestability:“ | 825, 939, 948, 991, 1086, 1106, 1127 | 30 min | čeká |
 
 Celkem zhruba 11 až 13 h, v issue vedeno jako 12 h.
