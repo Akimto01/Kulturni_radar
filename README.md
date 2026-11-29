@@ -140,6 +140,8 @@ Soupis toho, co projekt používá. První sloupec obsahuje identifikátor v zp�
 | OpenStreetMap (`openstreetmap`) | dlaždice mapy pod Leafletem | `apps-script/Index.html` | |
 | Odkazy Google (`google-odkazy`) | „Přidat do kalendáře“ a otevření místa v mapách, jen odkazy bez API | `apps-script/Index.html` | |
 | Schema.org (`schema-org`) | strukturovaná data Event (JSON-LD) u sdílených akcí | `apps-script/Index.html` | |
+| OpenAI API (`openai-api`) | poradní AI revize diffu z pilotu Claude Code (Chat Completions, JSON režim) | `.github/scripts/ai-revize.py`, job `revize` v `.github/workflows/claude-pilot.yml` | model z proměnné `OPENAI_MODEL` |
+| Gemini API (`gemini-api`) | poradní AI revize diffu z pilotu Claude Code (generateContent, JSON) | `.github/scripts/ai-revize.py`, job `revize` v `.github/workflows/claude-pilot.yml` | model z proměnné `GEMINI_MODEL` |
 
 ### Testování
 

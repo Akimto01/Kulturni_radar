@@ -83,6 +83,11 @@
       "typ": "nova-slozka-v-koreni",
       "dokument": "AGENTS.md",
       "duvod": "struktura repa"
+    },
+    {
+      "kod": ".github/scripts/ai-revize*",
+      "dokument": "Docs/aplikace/PROVOZ.md",
+      "duvod": "pilot: poradní AI revize (#92), nastavení klíčů a modelů"
     }
   ]
 }

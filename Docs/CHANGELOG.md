@@ -1,5 +1,10 @@
 # Changelog
 
+## Docs: AI revize v pilotu, krok 3 (#92) – 29. 11. 2026
+- **PROVOZ.md (sekce Pilot):** jednorázové nastavení (OpenAI: kredit, měsíční limit útraty a klíč; Gemini: klíč z AI Studia a vědomé rozhodnutí z 28. 11. 2026, že bezplatná úroveň smí data použít k tréninku; secrets a proměnné modelů v GitHubu) a jak číst revizi v PR včetně lokálního `--lokalne` u bezpečnostních nálezů.
+- **README (Externí služby a API):** OpenAI API a Gemini API. **SKILL.md (obě kopie):** AI revize při review PR z pilotu. **`mapa-kod-dokumentace.json`:** `.github/scripts/ai-revize*` → PROVOZ.md.
+- BACKLOG: krok 3 hotový. Zbývá krok 4 (ověření se skutečnými modely po nastavení klíčů).
+
 ## CI: job revize v pilotu, krok 2 (#92) – 29. 11. 2026
 - **`claude-pilot.yml`, nový job `revize`** mezi `claude` a `pr`: `needs: claude`, jen `contents: read`, `continue-on-error: true`, `timeout-minutes: 10`. Checkout `main` jen kvůli skriptům, patch se neaplikuje ani nespouští (kód z diffu nesmí běžet v jobu se secrets). Před odesláním `kontrola-uniku.sh` nad staženým artefaktem; při nálezu se revize neodešle a do PR jde „AI revize přeskočena (kontrola úniku)“. Klíče `OPENAI_API_KEY` a `GEMINI_API_KEY` a proměnné `OPENAI_MODEL` a `GEMINI_MODEL` dostane jen krok s `ai-revize.py`. Výstup jako artefakt `ai-revize`.
 - **Job `claude`:** do artefaktu `claude-vystup` přidává `zadani.md`, takže job `revize` nepotřebuje `issues: read`.

@@ -1051,6 +1051,12 @@ Nastavení pohledů boardu (claude-in-chrome): po kliknutí na „Save view“ G
   `git checkout -b claude/issue-N-<běh> origin/main`, `git apply --index zmeny.patch`
   (nesedí-li, poslat chybu), u neúspěšného běhu nejdřív opravit příčinu pádu, pak
   commit, push větve a `gh pr create --draft`.
+- **AI revize v PR z pilotu** (od 29. 11. 2026, #92): tělo PR má sekci „AI revize (poradní)“
+  od OpenAI a Gemini (`.github/scripts/ai-revize.py`, job `revize`). Při review projít nejdřív
+  nálezy 2/2, pak 1/2; revize nic neblokuje a nenahrazuje review ani živý běh RF. Nenulový
+  počet bezpečnostních nálezů: detail jen lokálně přes `--lokalne` (postup v PROVOZ.md, sekce
+  Pilot), do issue ani PR ho nepsat. Prompt pro recenzenty je v `.github/scripts/ai-revize-prompt.md`;
+  typický šum v nálezech řešit doplněním sekce „Co nehlásit“, ne filtrováním ve skriptu.
 - **Dočasná větev pro zkoušku** (např. vynucené selhání) spouští všechna CI, takže mail o pádu
   Node testů nebo RF na ní je očekávaný; větev po zkoušce smazat lokálně i na GitHubu
   (19. 11. 2026, docasne/obnova-34).
