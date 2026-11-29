@@ -833,7 +833,9 @@ Stránka se načte bez JS chyby v konzoli
     Should Be Empty    ${chyby_stranky}
     ...    msg=Stránka vyhodila neošetřenou JS výjimku: ${chyby_stranky}
     ${log}=    Get Console Log    full=True
-    ${console_chyby}=    Evaluate    [m for m in $log if m['type'] == 'error']
+    # 29. 11. 2026 (běh 46288661967): CSP report-only (frame-ancestors) hlásí Google v iframu
+    # Apps Scriptu, nic neblokuje a není z našeho kódu; ostatní console.error() dál padají.
+    ${console_chyby}=    Evaluate    [m for m in $log if m['type'] == 'error' and 'report-only Content Security Policy' not in m['text']]
     Should Be Empty    ${console_chyby}
     ...    msg=Konzole obsahuje console.error() zprávy: ${console_chyby}
 
