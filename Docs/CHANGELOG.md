@@ -1,5 +1,11 @@
 # Changelog
 
+## CI: AI revize opakuje volání při přetížení API (#92) – 29. 11. 2026
+- **Proč:** první ostrá revize (pilot běh 12, PR #93) dostala od Gemini na bezplatné úrovni HTTP 503; OpenAI odpověděl a ze 3 nálezů byly 2 skutečné vady (opravené v PR #93), Gemini se tak do srovnání nedostal.
+- **`ai-revize.py`:** při HTTP 429, 500, 502, 503 a 504 dva další pokusy po 15 a 45 s (`OPAKOVAT_PRI`, `CEKANI_PRED_POKUSEM_S`); vypršení času a ostatní chyby (401, 404) se neopakují, aby se dva modely vešly do `timeout-minutes: 10` jobu. Stav nese počet pokusů („ok (2. pokus)“, „chyba: HTTP 503 (3 pokusy)“) a zobrazí se v `revize.md`.
+- **Samotest:** +7 kontrol (40), čekání se podvrhuje, takže test běží bez prodlev; ruční mutace (bez opakování, opakování i u 401, bez čekání, zahození výsledku po opakování) shodí vždy aspoň jednu kontrolu.
+- Dokumentace: PROVOZ.md (sekce Pilot).
+
 ## Index.html v3.68 a testy: dávka 8 (#34) – 29. 11. 2026
 - **Index.html v3.68** (frontend, backend beze změny): `#status` má atribut `data-stav` (`nacitani`, `neprohledano`, `prazdny-filtr`, `prazdny-seznam`, `chyba`) a karta `.karta` atribut `data-podkat` (podkategorie oddělené svislítkem, bez podkategorie prázdný řetězec), takže testy nezávisí na textu hlášek ani na konkrétních datech. Nové čisté funkce `stavPrazdnehoStavuProProfil_` a `podkategorieProAtribut_` (+3 testy, frontend 215).
 - **RF frontend:** pryč všechny textové selektory (baseline `text_selektory` 11 → 0, `nth_selektory` 49 → 46), kategorie se berou z chipů (`data-kat`) místo natvrdo „koncerty“ a „festivaly“. `Ověřit filtr chipu a návrat` uznává jako prázdný stav i `prazdny-seznam` (speciální pohled jako ❓ Neověřeno).

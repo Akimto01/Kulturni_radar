@@ -35,6 +35,7 @@ import re
 import secrets
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -45,6 +46,11 @@ MAX_ZADANI = 8000
 MAX_NALEZU = 10
 MAX_TEXT = 300              # popis a návrh v tabulce
 TIMEOUT_S = 120
+# Opakování při přetížení API (#92, běh 12: Gemini na bezplatné úrovni vrátil 503). Dva další
+# pokusy po 15 a 45 s. Opakuje se jen rychlá odpověď s HTTP kódem, ne vypršení času (to by
+# s 2 modely × 3 × TIMEOUT_S přesáhlo timeout-minutes: 10 jobu revize).
+OPAKOVAT_PRI = (429, 500, 502, 503, 504)
+CEKANI_PRED_POKUSEM_S = (15, 45)
 VERDIKTY = ('ok', 'pripominky', 'zavazne')
 KATEGORIE = ('zadani', 'spravnost', 'testy', 'bezpecnost', 'konvence')
 ZAVAZNOSTI = ('nizka', 'stredni', 'vysoka')
@@ -105,19 +111,28 @@ def zavolat_gemini(model, klic, prompt):
 VOLANI = {'openai': zavolat_openai, 'gemini': zavolat_gemini}
 
 
-def zavolat_model(jmeno, prompt, env):
+def zavolat_model(jmeno, prompt, env, volani=None, spanek=time.sleep):
     """Vrací (stav, text). Stav: 'ok', 'preskoceno' (chybí klíč nebo model) nebo 'chyba: …'.
-    Chybový text obsahuje jen kód stavu nebo typ výjimky, nikdy obsah odpovědi."""
+    Chybový text obsahuje jen kód stavu nebo typ výjimky, nikdy obsah odpovědi.
+    Při HTTP kódu z OPAKOVAT_PRI se volání zopakuje po čekání z CEKANI_PRED_POKUSEM_S;
+    stav po opakování nese počet pokusů („ok (2. pokus)“, „chyba: HTTP 503 (3 pokusy)“)."""
     klic = env.get(f'{jmeno.upper()}_API_KEY', '').strip()
     model = env.get(f'{jmeno.upper()}_MODEL', '').strip()
     if not klic or not model:
         return 'preskoceno', None
-    try:
-        return 'ok', VOLANI[jmeno](model, klic, prompt)
-    except urllib.error.HTTPError as e:
-        return f'chyba: HTTP {e.code}', None
-    except Exception as e:   # noqa: BLE001  (síť, timeout, neočekávaný tvar odpovědi)
-        return f'chyba: {type(e).__name__}', None
+    volani = volani or VOLANI[jmeno]
+    pokusu = len(CEKANI_PRED_POKUSEM_S) + 1
+    for pokus in range(1, pokusu + 1):
+        try:
+            text = volani(model, klic, prompt)
+            return ('ok' if pokus == 1 else f'ok ({pokus}. pokus)'), text
+        except urllib.error.HTTPError as e:
+            if e.code in OPAKOVAT_PRI and pokus < pokusu:
+                spanek(CEKANI_PRED_POKUSEM_S[pokus - 1])
+                continue
+            return f'chyba: HTTP {e.code}' + (f' ({pokus} pokusy)' if pokus > 1 else ''), None
+        except Exception as e:   # noqa: BLE001  (síť, timeout, neočekávaný tvar odpovědi)
+            return f'chyba: {type(e).__name__}', None
 
 
 # ── validace odpovědi ───────────────────────────────────────────────────────────────────────
@@ -221,11 +236,12 @@ def bezpecny_text(t, delka=MAX_TEXT):
 def popis_stavu(jmeno, stav, vysledek):
     if stav == 'preskoceno':
         return 'přeskočeno (chybí klíč nebo model)'
-    if stav != 'ok':
+    if not stav.startswith('ok'):
         return stav
+    pokus = stav[2:].strip()   # „(2. pokus)“ u opakovaného volání
     if vysledek is None:
         return 'bez výsledku (odpověď neodpovídá schématu)'
-    return f'verdikt **{vysledek["verdikt"]}**, nálezů {len(vysledek["nalezy"])}'
+    return f'verdikt **{vysledek["verdikt"]}**, nálezů {len(vysledek["nalezy"])}' + (f' {pokus}' if pokus else '')
 
 
 def sestavit_md(stavy, vysledky, skupiny, modely_env, zkraceno):
@@ -268,7 +284,7 @@ def sestavit_json(stavy, vysledky, skupiny, modely_env):
         v = vysledky.get(jmeno)
         modely[jmeno] = {
             'model': modely_env.get(jmeno) or None,
-            'stav': stavy[jmeno] if (stavy[jmeno] != 'ok' or v) else 'bez vysledku',
+            'stav': stavy[jmeno] if (not stavy[jmeno].startswith('ok') or v) else 'bez vysledku',
             'verdikt': v['verdikt'] if v else None,
             'nalezy': [n for n in v['nalezy'] if n['kategorie'] != 'bezpecnost'] if v else [],
             'bezpecnost_pocet': pocet_bezpecnostnich(v),
@@ -295,7 +311,7 @@ def revize(artefakt, vystup, env, lokalne=False, volat=zavolat_model, hranice=No
     for jmeno in MODELY:
         stav, text = volat(jmeno, prompt, env)
         stavy[jmeno] = stav
-        vysledky[jmeno] = validovat(text) if stav == 'ok' else None
+        vysledky[jmeno] = validovat(text) if stav.startswith('ok') else None
     skupiny = sloucit(vysledky)
     modely_env = {j: env.get(f'{j.upper()}_MODEL', '').strip() for j in MODELY}
     Path(vystup).mkdir(parents=True, exist_ok=True)
@@ -414,6 +430,44 @@ def samotest():
         md3 = (Path(tmp) / 'out3' / 'revize.md').read_text(encoding='utf-8')
         over('bez klíčů a modelů: oba přeskočeny a „AI revize neproběhla“',
              md3.count('přeskočeno') == 2 and 'AI revize neproběhla' in md3)
+
+    # opakování při přetížení (bez skutečného čekání)
+    env_ok = {'GEMINI_API_KEY': 'k', 'GEMINI_MODEL': 'm'}
+
+    def volani_selze(kody):
+        zbyva = list(kody)
+
+        def volani(model, klic, prompt):
+            if zbyva:
+                raise urllib.error.HTTPError('https://x', zbyva.pop(0), 'chyba', None, None)
+            return _odpoved('ok')
+        return volani
+
+    cekano = []
+    stav, text = zavolat_model('gemini', 'p', env_ok, volani=volani_selze([503]), spanek=cekano.append)
+    over('503 a pak úspěch → ok (2. pokus), text vrácen', stav == 'ok (2. pokus)' and text is not None)
+    over('před 2. pokusem se čeká 15 s', cekano == [15])
+    cekano = []
+    stav, _ = zavolat_model('gemini', 'p', env_ok, volani=volani_selze([503, 429, 503]), spanek=cekano.append)
+    over('trvalé přetížení → chyba se 3 pokusy, čekání 15 a 45 s',
+         stav == 'chyba: HTTP 503 (3 pokusy)' and cekano == [15, 45])
+    cekano = []
+    stav, _ = zavolat_model('gemini', 'p', env_ok, volani=volani_selze([401]), spanek=cekano.append)
+    over('HTTP 401 se neopakuje', stav == 'chyba: HTTP 401' and cekano == [])
+    stav, _ = zavolat_model('gemini', 'p', env_ok, volani=volani_selze([]), spanek=cekano.append)
+    over('úspěch napoprvé → ok bez poznámky', stav == 'ok')
+    md = sestavit_md({'openai': 'preskoceno', 'gemini': 'ok (2. pokus)'},
+                     {'openai': None, 'gemini': validovat(_odpoved('ok'))}, [], {'gemini': 'm'}, False)
+    over('výsledek po opakování se v revize.md zobrazí s poznámkou', 'verdikt **ok**, nálezů 0 (2. pokus)' in md)
+    with tempfile.TemporaryDirectory() as tmp:
+        art = Path(tmp) / 'art'
+        art.mkdir()
+        (art / 'zmeny.patch').write_text('+ x', encoding='utf-8')
+        odp = {'openai': ('preskoceno', None), 'gemini': ('ok (2. pokus)', _odpoved('pripominky', [_nalez()]))}
+        with contextlib.redirect_stdout(io.StringIO()):
+            _, vys, sk = revize(art, Path(tmp) / 'out', {'GEMINI_MODEL': 'm'}, volat=lambda j, p, e: odp[j])
+        over('celý běh: odpověď z opakovaného volání se validuje a započítá',
+             vys['gemini'] is not None and len(sk) == 1)
 
     # prompt a hranice
     sablona = PROMPT_SOUBOR.read_text(encoding='utf-8')
