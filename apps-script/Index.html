@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Kulturní radar Index.html v3.67 – PWA: manifest a ikony pro instalaci na plochu (Cíl 2, Android) -->
+<!-- Kulturní radar Index.html v3.68 – #status nese data-stav (testy nezávislé na textu hlášek) -->
 <html lang="cs">
 <head>
 <meta charset="utf-8">
@@ -899,7 +899,7 @@
   </div>
 
   <main id="main">
-    <div id="status">Načítám akce…</div>
+    <div id="status" data-stav="nacitani">Načítám akce…</div>
   </main>
 </div>
 
@@ -1048,6 +1048,14 @@
    *  „nikdy neprohledáno“ hlásilo „naposledy zkontrolováno“ s časem Brna. */
   function hlaskaPrazdnehoStavuProProfil_(mapaKontrol, zobrazenyProfil, aktivni) {
     return sestavHlaskuPrazdnehoStavu_((mapaKontrol || {})[zobrazenyProfil || aktivni]);
+  }
+
+  /** PURE (v3.68): strojově čitelný druh prázdného stavu pro `data-stav`
+   *  na #status, ať testy nespoléhají na text hlášky. 'neprohledano' = město
+   *  appka ještě nikdy neprohledala, 'prazdny-filtr' = prohledala, ale pro
+   *  filtr nic nenašla (stejné rozhodnutí jako sestavHlaskuPrazdnehoStavu_). */
+  function stavPrazdnehoStavuProProfil_(mapaKontrol, zobrazenyProfil, aktivni) {
+    return (mapaKontrol || {})[zobrazenyProfil || aktivni] ? 'prazdny-filtr' : 'neprohledano';
   }
 
   /** Hláška prázdného stavu (renderAkce(), filtrovane.length === 0) –
@@ -1710,7 +1718,7 @@
         }
       }
     } catch (e) {
-      zobrazitStatus_('Chyba načítání: ' + e.message);
+      zobrazitStatus_('Chyba načítání: ' + e.message, 'chyba');
     }
   }
 
@@ -1754,7 +1762,7 @@
    *  bez awaitu na volající straně = odmítnutý Promise, ne viditelná
    *  chyba). Appka pak na přepnutí města nereagovala vůbec. Řešení: prvek
    *  vytvořit znovu, pokud chybí, místo spoléhat na jeho trvalou existenci. */
-  function zobrazitStatus_(text) {
+  function zobrazitStatus_(text, stav) {
     let el = document.getElementById('status');
     if (!el) {
       el = document.createElement('div');
@@ -1762,6 +1770,7 @@
       document.getElementById('main').prepend(el);
     }
     el.textContent = text;
+    el.dataset.stav = stav || 'nacitani';
   }
 
   // v3.61: pořadová čísla požadavků. Při rychlém přepínání měst běží víc
@@ -1788,7 +1797,7 @@
       }
     } catch (e) {
       if (moje !== poradiNacteniAkci_) return;   // v3.61: chyba zastaralého požadavku nepřepíše aktuální stav
-      zobrazitStatus_('Chyba: ' + e.message);
+      zobrazitStatus_('Chyba: ' + e.message, 'chyba');
     }
   }
 
@@ -1827,6 +1836,7 @@
       const el = document.createElement('div');
       el.id = 'status';
       el.textContent = hlaskaPrazdnehoStavuProProfil_(posledniKontrolaProfilu_, zobrazenyProfil_, aktivniProfil);   // v3.62
+      el.dataset.stav = stavPrazdnehoStavuProProfil_(posledniKontrolaProfilu_, zobrazenyProfil_, aktivniProfil);   // v3.68
       main.prepend(el);
       return;
     }
@@ -1884,6 +1894,7 @@
       const el = document.createElement('div');
       el.id = 'status';
       el.textContent = prazdnyText;
+      el.dataset.stav = 'prazdny-seznam';   // v3.68
       main.prepend(el);
       return;
     }
