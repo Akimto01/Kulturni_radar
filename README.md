@@ -174,6 +174,7 @@ Soupis toho, co projekt používá. První sloupec obsahuje identifikátor v zp�
 |---|---|---|---|
 | Claude Code (`claude-code`) | vývoj, nasazení přes `clasp`, údržba dokumentace podle projektového skillu | `.claude/skills/kulturni-radar-workflow/SKILL.md` (kopie v `Docs/kulturni-radar-workflow/`) | |
 | claude-in-chrome (`claude-in-chrome`) | živé ověření produkce v prohlížeči (diagnostika, měření rozložení) | popsáno v `SKILL.md`, sekce 7 | |
+| ImageMagick (`magick`) | zmenšení snímku mapy pro README kvantováním barev; ruční krok, mimo závislosti repa | `Docs/media/screenshoty.robot` (postup v dokumentaci souboru) | 7.1 |
 
 ## Struktura repozitáře
 
