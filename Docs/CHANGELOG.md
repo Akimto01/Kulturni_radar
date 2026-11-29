@@ -1,5 +1,18 @@
 # Changelog
 
+## Testy: dávka 5 sjednocení s architekturou, zápisové testy ★/✓/🏛 podle data-id (#34) – 29. 11. 2026
+- Zápisové testy označení (★ do filtru, ★, ✓, 🏛) si zapamatují `data-id` první karty a klikají i čtou stav přes něj, ne přes `nth=0`. Teardown `Vrátit ikonu zapamatované karty` vrací stav téže karty a při pádu před zapamatováním karty nedělá nic.
+- Pojistka architektury: `nth_selektory` 60 → 49.
+- Bez změny kódu aplikace, verze backendu ani Index.html beze změny.
+- **Lint:** běh 9 pilotu (46286449759) spadl na nárůstu Robocopu (DEPR05 21 → 26, VAR03 3 → 8) z inicializací pojistek přes `Set Variable`. Při záchraně se id karty a původní stav ukládají přes `VAR … scope=TEST` (inline výjimka `# robocop: off=VAR06` se zdůvodněním, stav čte teardown) a teardown je čte přes `Get Variable Value`. Robocop 120 → 107 nálezů, baseline snížena.
+- Dokumentace: AUDIT-SOULADU-TESTU.md (stav dávky 5, metrika), ARCHITEKTURA-TESTU.md (teardown, počet nálezů lintu), BACKLOG (dávka 5 přeškrtnuta).
+- **Testy:** bez změny počtu (Node 503 + 212, RF 66). První živý běh na větvi (46288661967): všechny čtyři zápisové testy PASS, pád jen v iframe smoke na hlášení CSP od Googlu (záznam níže). Po opravě (46289611655): ★ do filtru, ★, ✓ a 🏛 PASS, frontend 52/53 + 1 SKIP (podkategorie, beze změny), API 13/13, iframe 4/4, kontrola úniku zelená.
+
+## Testy: kontrola konzole ignoruje CSP report-only z iframu Googlu – 29. 11. 2026
+- **Proč:** test „Stránka se načte bez JS chyby v konzoli“ v smoke přes Apps Script iframe spadl v běhu 46288661967 na zprávě „Framing '…script.googleusercontent.com/' violates the following report-only Content Security Policy directive: frame-ancestors 'self'“. Hlášení posílá Google v iframu Apps Scriptu, je jen report-only (nic neblokuje) a není z našeho kódu; plánovaný běh 23. 11. ho ještě neměl.
+- **`tests/robot/frontend.robot`:** z `console_chyby` se vyřazují jen zprávy obsahující „report-only Content Security Policy“, ostatní `console.error()` dál test shodí; `Get Page Errors` beze změny.
+- **Testy:** bez změny počtu. Běh 46289611655: iframe 4/4, frontend test konzole PASS.
+
 ## Backend v3.67 – pojistka série i v hledání duplicit (Testovací dluh) – 29. 11. 2026
 - **Proč:** samotest 22. 11. hlásil mezi 13 kandidáty na duplicitu i koncert v sérii proti celé sérii („Pražský výběr tribute – Kulturní léto na Poděbradech“ vs. „Kulturní léto na Poděbradech“). Zápisová cesta (`upsertEvents_`) takovou dvojici od v3.62 nespáruje díky `jeAkceVSerii_`, `najdiDuplicity_` (samotest, NÁVRH DUPLICIT) pojistku neměl a falešné poplachy se zamítaly ručně.
 - **`najdiDuplicity_`:** kandidát se nepáruje, když je jeden název konkrétní akcí v sérii druhého (série v závorce nebo za pomlčkou mimo první část), stejně jako při zápisu.

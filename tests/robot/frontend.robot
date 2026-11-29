@@ -656,19 +656,19 @@ Označení ★ se skutečně promítne do filtru „★ Oblíbené" (integrace, 
     ...    filtrovaném seznamu, ne jen mít správnou ikonu.
     ...    PÍŠE do produkčního OZNAČENÍ – [Teardown] vrací původní stav.
     [Teardown]    Run Keyword And Ignore Error
-    ...    Nastavit ikonu první karty na    hvezda    ${puvodni}
-    ${id_karty}=    Get Attribute    ${FRAME} .karta >> nth=0    data-id
-    ${puvodni}=    Zjistit je-li ikona první karty aktivní    hvezda
-    ${ocekavano}=    Evaluate    not ${puvodni}
+    ...    Vrátit ikonu zapamatované karty    hvezda
+    Zapamatovat id první karty
+    Zapamatovat původní stav ikony    hvezda
+    ${ocekavano}=    Evaluate    not ${PUVODNI_STAV}
 
-    Click    ${FRAME} .karta >> nth=0 >> .ikona-oznaceni.hvezda
+    Click    ${FRAME} .karta[data-id="${ID_KARTY}"] >> .ikona-oznaceni.hvezda
     Wait For Elements State
-    ...    ${FRAME} .karta >> nth=0 >> .ikona-oznaceni.hvezda:not(.ukladani)
+    ...    ${FRAME} .karta[data-id="${ID_KARTY}"] >> .ikona-oznaceni.hvezda:not(.ukladani)
     ...    visible    timeout=${CEKANI_ZAPIS}
 
     Click    ${FRAME} \#chip-oblibene
     Sleep    300ms
-    ${pritomna}=    Get Element Count    ${FRAME} .karta[data-id="${id_karty}"]
+    ${pritomna}=    Get Element Count    ${FRAME} .karta[data-id="${ID_KARTY}"]
     IF    ${ocekavano}
         Should Be True    ${pritomna} >= 1
         ...    msg=Po označení by karta měla být vidět ve filtru „★ Oblíbené"
@@ -679,25 +679,26 @@ Označení ★ se skutečně promítne do filtru „★ Oblíbené" (integrace, 
 
     Click    ${FRAME} \#chip-oblibene
     Sleep    300ms
-    Click    ${FRAME} .karta[data-id="${id_karty}"] >> .ikona-oznaceni.hvezda
+    Click    ${FRAME} .karta[data-id="${ID_KARTY}"] >> .ikona-oznaceni.hvezda
     Wait For Elements State
-    ...    ${FRAME} .karta[data-id="${id_karty}"] >> .ikona-oznaceni.hvezda:not(.ukladani)
+    ...    ${FRAME} .karta[data-id="${ID_KARTY}"] >> .ikona-oznaceni.hvezda:not(.ukladani)
     ...    visible    timeout=${CEKANI_ZAPIS}
-    Ikona první karty má být    hvezda    ${puvodni}
+    Ikona karty má být    ${ID_KARTY}    hvezda    ${PUVODNI_STAV}
     ...    msg=Po návratu na „Vše" a druhém přepnutí se nepodržel původní stav
 
 ★ Oblíbené: lze označit i odznačit (obojí ověřeno reloadem)
     [Tags]    zapis    krehky
     [Documentation]    Plný cyklus pro ikonu ★/☆ – viz sdílený keyword níže.
-    ...                ${puvodni} má bezpečnou výchozí hodnotu ještě PŘED rizikovým
-    ...                voláním – kdyby hlavní keyword spadl hned na prvním kroku
-    ...                (např. element vůbec neexistuje – špatně nasazený frontend),
-    ...                teardown nespadne na "Variable not found", ale poctivě
-    ...                nahlásí SKUTEČNOU příčinu (chybějící element).
+    ...                Teardown čte zapamatovanou kartu přes Get Variable Value
+    ...                s bezpečnou výchozí hodnotou – kdyby test spadl hned na prvním
+    ...                kroku (např. element vůbec neexistuje – špatně nasazený frontend),
+    ...                teardown nespadne na "Variable not found", nic nezapíše a poctivě
+    ...                se nahlásí SKUTEČNÁ příčina (chybějící element).
     [Teardown]    Run Keyword And Ignore Error
-    ...    Nastavit ikonu první karty na    hvezda    ${puvodni}
-    ${puvodni}=    Set Variable    ${FALSE}
-    ${puvodni}=    Ověřit plný cyklus označení (přidat i odebrat) s reloadem    hvezda
+    ...    Vrátit ikonu zapamatované karty    hvezda
+    Zapamatovat id první karty
+    Zapamatovat původní stav ikony    hvezda
+    Ověřit plný cyklus označení (přidat i odebrat) s reloadem    ${ID_KARTY}    hvezda
 
 ✓ Navštívené: lze označit i odznačit (obojí ověřeno reloadem)
     [Tags]    zapis    krehky
@@ -705,27 +706,29 @@ Označení ★ se skutečně promítne do filtru „★ Oblíbené" (integrace, 
     ...                Nezávislý sloupec v OZNAČENÍ – ověřuje, že apiToggle funguje
     ...                stejně spolehlivě pro oba typy, ne jen pro ten testovaný dřív.
     [Teardown]    Run Keyword And Ignore Error
-    ...    Nastavit ikonu první karty na    fajfka    ${puvodni}
-    ${puvodni}=    Set Variable    ${FALSE}
-    ${puvodni}=    Ověřit plný cyklus označení (přidat i odebrat) s reloadem    fajfka
+    ...    Vrátit ikonu zapamatované karty    fajfka
+    Zapamatovat id první karty
+    Zapamatovat původní stav ikony    fajfka
+    Ověřit plný cyklus označení (přidat i odebrat) s reloadem    ${ID_KARTY}    fajfka
 
 🏛 Oblíbené místo: lze označit i odznačit (obojí ověřeno reloadem)
     [Tags]    zapis    krehky
     [Documentation]    I (v3.26–v3.49): stejný scénář jako u hvězdičky/fajfky, jen pro
     ...                ikonu 🏛 (typ 'misto') – apiToggleMisto klíčuje podle misto+obec
     ...                místo ID akce, ale sdílený keyword „Ověřit plný cyklus..." to
-    ...                nerozlišuje, jen sleduje třídu .aktivni/.ukladani první karty.
+    ...                nerozlišuje, jen sleduje třídu .aktivni/.ukladani zapamatované karty (`data-id`).
     ...                Předpokládá, že první karta aktivního profilu má známé místo
     ...                (a.misto) – dnes platí pro všechny akce v Brně (výchozí profil).
     ...                Pokud by aktivní profil neměl u první karty místo, test hlasitě
     ...                Skip místo nedeterministického pádu na chybějící element.
     [Teardown]    Run Keyword And Ignore Error
-    ...    Nastavit ikonu první karty na    misto    ${puvodni}
-    ${ma_ikonu}=    Get Element Count    ${FRAME} .karta >> nth=0 >> .ikona-oznaceni.misto
+    ...    Vrátit ikonu zapamatované karty    misto
+    Zapamatovat id první karty
+    ${ma_ikonu}=    Get Element Count    ${FRAME} .karta[data-id="${ID_KARTY}"] >> .ikona-oznaceni.misto
     Skip If    ${ma_ikonu} == 0
     ...    První karta aktivního profilu nemá známé místo (a.misto) – test nemá co ověřit v tomto běhu.
-    ${puvodni}=    Set Variable    ${FALSE}
-    ${puvodni}=    Ověřit plný cyklus označení (přidat i odebrat) s reloadem    misto
+    Zapamatovat původní stav ikony    misto
+    Ověřit plný cyklus označení (přidat i odebrat) s reloadem    ${ID_KARTY}    misto
 
 Chip „Oblíbená místa" filtruje bez zápisu do tabulky
     [Tags]    filtr
@@ -830,7 +833,9 @@ Stránka se načte bez JS chyby v konzoli
     Should Be Empty    ${chyby_stranky}
     ...    msg=Stránka vyhodila neošetřenou JS výjimku: ${chyby_stranky}
     ${log}=    Get Console Log    full=True
-    ${console_chyby}=    Evaluate    [m for m in $log if m['type'] == 'error']
+    # 29. 11. 2026 (běh 46288661967): CSP report-only (frame-ancestors) hlásí Google v iframu
+    # Apps Scriptu, nic neblokuje a není z našeho kódu; ostatní console.error() dál padají.
+    ${console_chyby}=    Evaluate    [m for m in $log if m['type'] == 'error' and 'report-only Content Security Policy' not in m['text']]
     Should Be Empty    ${console_chyby}
     ...    msg=Konzole obsahuje console.error() zprávy: ${console_chyby}
 
@@ -1197,58 +1202,87 @@ Ověřit filtr chipu a návrat
     Get Element Count    ${FRAME} .karta    ==    ${vsech}
     ...    message=Opětovný klik na chip ${chip} nevrátil plný seznam (${vsech} karet)
 
-Zjistit je-li ikona první karty aktivní
+Zapamatovat id první karty
+    [Documentation]    Dávka 5 (AUDIT-SOULADU-TESTU): zápisové testy si na začátku
+    ...    zapamatují `data-id` první karty a dál cílí na ni, ne na pozici
+    ...    `nth=0`. Pořadí karet se po zápisu, reloadu nebo filtru může změnit
+    ...    a test by pak klikl (a teardown vrátil stav) u jiné akce.
+    ...    Id se ukládá do proměnné testu `\${ID_KARTY}`, kterou čte i teardown
+    ...    `Vrátit ikonu zapamatované karty`.
+    ${id}=    Get Attribute    ${FRAME} .karta >> nth=0    data-id
+    # Rozsah testu záměrně: id čte teardown (Vrátit ikonu zapamatované karty).
+    VAR    ${ID_KARTY}=    ${id}    scope=TEST    # robocop: off=VAR06
+
+Zapamatovat původní stav ikony
+    [Documentation]    Přečte stav ikony zapamatované karty a uloží ho do proměnné
+    ...    testu `\${PUVODNI_STAV}` pro test i teardown. Volat po
+    ...    `Zapamatovat id první karty`.
     [Arguments]    ${trida_ikony}
-    ${trida}=    Get Attribute    ${FRAME} .karta >> nth=0 >> .ikona-oznaceni.${trida_ikony}    class
+    ${aktivni}=    Zjistit je-li ikona karty aktivní    ${ID_KARTY}    ${trida_ikony}
+    # Rozsah testu záměrně: stav čte teardown (Vrátit ikonu zapamatované karty).
+    VAR    ${PUVODNI_STAV}=    ${aktivni}    scope=TEST    # robocop: off=VAR06
+
+Zjistit je-li ikona karty aktivní
+    [Arguments]    ${id_karty}    ${trida_ikony}
+    ${trida}=    Get Attribute    ${FRAME} .karta[data-id="${id_karty}"] >> .ikona-oznaceni.${trida_ikony}    class
     ${aktivni}=    Run Keyword And Return Status    Should Contain    ${trida}    aktivni
     RETURN    ${aktivni}
 
-Ikona první karty má být
-    [Arguments]    ${trida_ikony}    ${ocekavano}    ${msg}=${NONE}
-    ${je}=    Zjistit je-li ikona první karty aktivní    ${trida_ikony}
+Ikona karty má být
+    [Arguments]    ${id_karty}    ${trida_ikony}    ${ocekavano}    ${msg}=${NONE}
+    ${je}=    Zjistit je-li ikona karty aktivní    ${id_karty}    ${trida_ikony}
     IF    $msg is None
         Should Be Equal    ${je}    ${ocekavano}
     ELSE
         Should Be Equal    ${je}    ${ocekavano}    msg=${msg}
     END
 
-Nastavit ikonu první karty na
-    [Arguments]    ${trida_ikony}    ${ma_byt_aktivni}
-    [Documentation]    Idempotentní „set to X": přečte AKTUÁLNÍ stav a klikne jen
-    ...    tehdy, když se liší od požadovaného. Použito jako [Teardown] – funguje
-    ...    správně bez ohledu na to, v jakém kroku test případně spadl.
-    ${je}=    Zjistit je-li ikona první karty aktivní    ${trida_ikony}
+Vrátit ikonu zapamatované karty
+    [Arguments]    ${trida_ikony}
+    [Documentation]    Idempotentní „set to X": u karty `\${ID_KARTY}` přečte AKTUÁLNÍ
+    ...    stav a klikne jen tehdy, když se liší od `\${PUVODNI_STAV}`. Použito jako
+    ...    [Teardown] – funguje správně bez ohledu na to, v jakém kroku test
+    ...    případně spadl. Proměnné testu čte přes Get Variable Value: chybějící
+    ...    id (test spadl dřív, než si kartu zapamatoval) znamená, že se nic
+    ...    nezapsalo, a teardown nic nedělá; chybějící původní stav bere jako
+    ...    neaktivní.
+    ${id_karty}=    Get Variable Value    \${ID_KARTY}    ${EMPTY}
+    ${ma_byt_aktivni}=    Get Variable Value    \${PUVODNI_STAV}    ${FALSE}
+    IF    $id_karty == ''    RETURN
+    ${je}=    Zjistit je-li ikona karty aktivní    ${id_karty}    ${trida_ikony}
     IF    ${je} != ${ma_byt_aktivni}
-        Click    ${FRAME} .karta >> nth=0 >> .ikona-oznaceni.${trida_ikony}
+        Click    ${FRAME} .karta[data-id="${id_karty}"] >> .ikona-oznaceni.${trida_ikony}
         Wait Until Keyword Succeeds    10s    500ms
-        ...    Ikona první karty má být    ${trida_ikony}    ${ma_byt_aktivni}
+        ...    Ikona karty má být    ${id_karty}    ${trida_ikony}    ${ma_byt_aktivni}
     END
 
 Ověřit plný cyklus označení (přidat i odebrat) s reloadem
-    [Arguments]    ${trida_ikony}
-    [Documentation]    Nezávisle na výchozím stavu otestuje OBĚ operace:
+    [Arguments]    ${id_karty}    ${trida_ikony}
+    [Documentation]    Nezávisle na výchozím stavu otestuje OBĚ operace na kartě
+    ...    s `data-id=${id_karty}` (ne na pozici, dávka 5):
     ...    1) přepne na OPAK výchozího stavu → Reload → ověří, že persistuje
     ...       (tj. „přidat označení" NEBO „odebrat označení" – podle výchozí hodnoty),
     ...    2) přepne ZPĚT na výchozí stav → Reload → ověří, že i tohle persistuje
     ...       (tedy ten opačný scénář oproti kroku 1 – takže dohromady jsou
     ...       ověřené OBĚ operace: označit i odznačit).
-    ...    Na konci je stav vždy shodný s tím, co bylo na začátku. Vrací původní
-    ...    stav, aby ho volající test mohl předat [Teardown] jako pojistku.
+    ...    Na konci je stav vždy shodný s tím, co bylo na začátku. Původní stav
+    ...    si volající test uloží před voláním přes `Zapamatovat původní stav ikony`
+    ...    (pro [Teardown] jako pojistku).
     ...
     ...    v3.10 DŮLEŽITÉ: mezi kliknutím a Reloadem se čeká na vymizení třídy
     ...    „ukladani" (server round-trip dokončen) – NE jen na optimistický DOM
     ...    flip. Bez tohoto kroku Reload mohl proběhnout dřív, než apiToggle
     ...    reálně zapsal do listu OZNAČENÍ, a test by nedeterministicky padal
     ...    (přesně to se stalo 3. 8. 2026 u ikony hvezda – False != True).
-    ${puvodni}=    Zjistit je-li ikona první karty aktivní    ${trida_ikony}
+    ${puvodni}=    Zjistit je-li ikona karty aktivní    ${id_karty}    ${trida_ikony}
     ${opak}=    Evaluate    not ${puvodni}
 
-    Click    ${FRAME} .karta >> nth=0 >> .ikona-oznaceni.${trida_ikony}
+    Click    ${FRAME} .karta[data-id="${id_karty}"] >> .ikona-oznaceni.${trida_ikony}
     Wait Until Keyword Succeeds    10s    500ms
-    ...    Ikona první karty má být    ${trida_ikony}    ${opak}
+    ...    Ikona karty má být    ${id_karty}    ${trida_ikony}    ${opak}
     ...    msg=Krok 1 (přepnutí na opak): optimistická odezva se neprojevila – ${trida_ikony}
     Wait For Elements State
-    ...    ${FRAME} .karta >> nth=0 >> .ikona-oznaceni.${trida_ikony}:not(.ukladani)
+    ...    ${FRAME} .karta[data-id="${id_karty}"] >> .ikona-oznaceni.${trida_ikony}:not(.ukladani)
     ...    visible    timeout=${CEKANI_ZAPIS}
     Reload
     # v3.13→oprava: přihlášení žije jen v paměti (dle rozhodnutí 7. 8. 2026,
@@ -1257,25 +1291,23 @@ Ověřit plný cyklus označení (přidat i odebrat) s reloadem
     # zůstala zaseknutá na login-overlay pro VŠECHNY další testy v pořadí.
     Wait For Elements State    ${FRAME} header h1    visible    timeout=20s
     Přihlásit se do radaru    ${RF_TEST_USER_ID}    ${RF_TEST_PIN}
-    Wait For Elements State    ${FRAME} .karta >> nth=0    visible    timeout=20s
-    Ikona první karty má být    ${trida_ikony}    ${opak}
+    Wait For Elements State    ${FRAME} .karta[data-id="${id_karty}"]    visible    timeout=20s
+    Ikona karty má být    ${id_karty}    ${trida_ikony}    ${opak}
     ...    msg=Krok 1: po reloadu se přepnutí nepodrželo – zápis do OZNAČENÍ neproběhl (${trida_ikony})
 
-    Click    ${FRAME} .karta >> nth=0 >> .ikona-oznaceni.${trida_ikony}
+    Click    ${FRAME} .karta[data-id="${id_karty}"] >> .ikona-oznaceni.${trida_ikony}
     Wait Until Keyword Succeeds    10s    500ms
-    ...    Ikona první karty má být    ${trida_ikony}    ${puvodni}
+    ...    Ikona karty má být    ${id_karty}    ${trida_ikony}    ${puvodni}
     ...    msg=Krok 2 (návrat na původní): optimistická odezva se neprojevila – ${trida_ikony}
     Wait For Elements State
-    ...    ${FRAME} .karta >> nth=0 >> .ikona-oznaceni.${trida_ikony}:not(.ukladani)
+    ...    ${FRAME} .karta[data-id="${id_karty}"] >> .ikona-oznaceni.${trida_ikony}:not(.ukladani)
     ...    visible    timeout=${CEKANI_ZAPIS}
     Reload
     Wait For Elements State    ${FRAME} header h1    visible    timeout=20s
     Přihlásit se do radaru    ${RF_TEST_USER_ID}    ${RF_TEST_PIN}
-    Wait For Elements State    ${FRAME} .karta >> nth=0    visible    timeout=20s
-    Ikona první karty má být    ${trida_ikony}    ${puvodni}
+    Wait For Elements State    ${FRAME} .karta[data-id="${id_karty}"]    visible    timeout=20s
+    Ikona karty má být    ${id_karty}    ${trida_ikony}    ${puvodni}
     ...    msg=Krok 2: po reloadu se návrat na původní stav nepodržel (${trida_ikony}) – produkční data mohou zůstat pozměněná!
-
-    RETURN    ${puvodni}
 
 Otevřít radar
     [Documentation]    v3.14: appka startuje anonymně a login je na vyžádání.
