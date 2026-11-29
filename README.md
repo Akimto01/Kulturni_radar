@@ -86,6 +86,15 @@ Ukázka běhu nezapisujících E2E testů proti produkci (filtry, kalendář a m
   kvalita hledání AI, náklady) a denní hlídač vynechané kontroly. Selhání se
   hlásí stejnými kanály, systém neumí selhat potichu.
 
+### Ukázky
+
+Seznam akcí s filtry, mapa s popupem pinu a kalendář na mobilu (anonymní režim, bez přihlášení):
+
+<img src="Docs/media/screenshot-seznam.png" alt="Seznam akcí podle dnů s filtry kategorií" width="49%"> <img src="Docs/media/screenshot-mapa.png" alt="Mapa akcí s otevřeným popupem pinu" width="49%">
+<img src="Docs/media/screenshot-kalendar.png" alt="Kalendář na mobilu s náhledem akcí dne" width="25%">
+
+Snímky jdou znovu vygenerovat z kořene repa příkazem `robot --output NONE --report NONE --log NONE Docs/media/screenshoty.robot` (postup a zmenšení mapy v [screenshoty.robot](Docs/media/screenshoty.robot)).
+
 ## Architektura ve zkratce
 
 ```
