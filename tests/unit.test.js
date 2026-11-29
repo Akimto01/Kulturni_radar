@@ -700,6 +700,28 @@ test('najdiDuplicity_: druhý výskyt téhož názvu (stejný profil+den) je dup
   assert.equal(dup[0].rowNum, 3);    // druhý výskyt = řádek 3
 });
 
+test('v3.67: najdiDuplicity_ – konkrétní akce v sérii (za pomlčkou i v závorce) se sérií NENÍ duplicita', () => {
+  // Falešné poplachy samotestu 22. 11. 2026 (NÁVRH DUPLICIT, ručně zamítnuto).
+  const zaPomlckou = [
+    akceRadek({ nazev: 'Kulturní léto na Poděbradech', datumOd: '7. 8. 2026' }),
+    akceRadek({ nazev: 'Pražský výběr tribute – Kulturní léto na Poděbradech', datumOd: '7. 8. 2026' }),
+  ];
+  assert.equal(r.najdiDuplicity_(zaPomlckou).length, 0);
+  const vZavorce = [
+    akceRadek({ nazev: 'Vánoce Brno 2026', datumOd: '13. 11. 2026' }),
+    akceRadek({ nazev: 'LUCIE – koncert (Vánoce Brno)', datumOd: '13. 11. 2026' }),
+  ];
+  assert.equal(r.najdiDuplicity_(vZavorce).length, 0);
+});
+
+test('v3.67: najdiDuplicity_ – série na začátku názvu s popisem za pomlčkou je pořád duplicita', () => {
+  const data = [
+    akceRadek({ nazev: 'Vánoce Brno 2026', datumOd: '13. 11. 2026' }),
+    akceRadek({ nazev: 'Vánoce Brno 2026 – trhy na Zelném trhu', datumOd: '13. 11. 2026' }),
+  ];
+  assert.equal(r.najdiDuplicity_(data).length, 1, 'pojistka série nesmí potlačit skutečnou duplicitu');
+});
+
 test('najdiDuplicity_: stejný název, ale jiný profil → NENÍ duplicita', () => {
   const data = [
     akceRadek({ nazev: 'Balkan Night', profil: 'Brno' }),

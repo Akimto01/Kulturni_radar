@@ -1,8 +1,8 @@
 /**
  * KULTURNÍ RADAR – automatizace (Apps Script)
  * ============================================
- * Verze: 3.66 (20. 11. 2026) – aliasy velkých akcí: list ALIASY (klíčová slova → jednotný název) sjednotí varianty názvu jedné akce před párováním, termín řádku se nepřepisuje (BACKLOG, Cíl 3)
- * (předchozí: 3.65 – úklid po odstranění Open-Meteo z backendu: smazána weatherText_ a větev Open-Meteo ve vyhodnotPocasiUdalosti_ (bez změny chování, #81))
+ * Verze: 3.67 (29. 11. 2026) – samotest a návrh duplicit (najdiDuplicity_) používají pojistku série jeAkceVSerii_ jako párování při zápisu: konkrétní akce v sérii se se sérií nehlásí jako duplicita
+ * (předchozí: 3.66 – aliasy velkých akcí: list ALIASY (klíčová slova → jednotný název) sjednotí varianty názvu jedné akce před párováním, termín řádku se nepřepisuje (BACKLOG, Cíl 3))
  *
  * Co skript dělá:
  *  - Mimořádná kontrola: instalovatelný onEdit trigger hlídá KRITÉRIA!B11.
@@ -77,7 +77,7 @@ const COL_Y = 25;        // Profil lokality
  *  pole ani neposílá do apiEvents_ (ten čte přesně AKCE_COLS sloupců). */
 const COL_Z = 26;
 
-const VERZE = '3.66';       // jediný zdroj pravdy – hlásí se v ?api=meta
+const VERZE = '3.67';       // jediný zdroj pravdy – hlásí se v ?api=meta
 // v3.47: Sonnet 5.5 pro VŠECHNY běhy. Sonnet 4.6 je legacy a dražší ($3/$15
 // vs. $2/$10 za MTok). Haiku pro denní kontrolu (v3.27) ukončen: v září 25
 // z 30 běhů vrátilo 0 akcí, v říjnu 10 z 26 (viz CHANGELOG v3.47).
@@ -3475,9 +3475,13 @@ function najdiDuplicity_(data) {
     const nazev = String(row[4]);
     const tokens = nazevTokens_(nazev);
     const g = (groups[gk] = groups[gk] || []);
+    // v3.67: stejná pojistka série jako při zápisu (jeAkceVSerii_, v3.62),
+    // jinak samotest hlásí koncert v sérii proti celé sérii („Pražský výběr
+    // tribute – Kulturní léto na Poděbradech“ vs. „Kulturní léto na Poděbradech“).
     const dup = g.find(c =>
       jsouDataBlizkoProDuplicitu_(c.datumRaw, row[1]) &&
       !ruznyDenSerie_(c.nazev, nazev) &&
+      !jeAkceVSerii_(c.nazev, nazev) &&
       isSameName_(c.tokens, tokens)
     );
     if (dup) {

@@ -1,5 +1,11 @@
 # Changelog
 
+## Backend v3.67 – pojistka série i v hledání duplicit (Testovací dluh) – 29. 11. 2026
+- **Proč:** samotest 22. 11. hlásil mezi 13 kandidáty na duplicitu i koncert v sérii proti celé sérii („Pražský výběr tribute – Kulturní léto na Poděbradech“ vs. „Kulturní léto na Poděbradech“). Zápisová cesta (`upsertEvents_`) takovou dvojici od v3.62 nespáruje díky `jeAkceVSerii_`, `najdiDuplicity_` (samotest, NÁVRH DUPLICIT) pojistku neměl a falešné poplachy se zamítaly ručně.
+- **`najdiDuplicity_`:** kandidát se nepáruje, když je jeden název konkrétní akcí v sérii druhého (série v závorce nebo za pomlčkou mimo první část), stejně jako při zápisu.
+- Dokumentace: ARCHITEKTURA-APLIKACE (deduplikace), BACKLOG (Testovací dluh hotovo).
+- **Testy:** +2 Node testy (backend 501 → 503, celkem 713 → 715): série za pomlčkou a v závorce nejsou duplicita; série na začátku s popisem za pomlčkou duplicitou zůstává. Mutace (bez pojistky) shodí test. Pokrytí řádků 92,73 %, baseline zvýšena z 92,72 %. `najdiDuplicity_` není v kritické sadě mutací.
+
 ## Testy: dávka 4 sjednocení s architekturou, chip testy bez Sleep a se silnějším oraclem (#34) – 20. 11. 2026
 - Chip testy Oblíbené, Neověřeno, Oblíbená místa a Chip typu stálého místa nečekají fixním `Sleep`, ale na stav chipu (`.active`) a opakovanou aserci počtu karet.
 - Prázdný stav se ověřuje podle textu hlášky v `#status`, ne jen podle existence prvku; zbylé karty musí mít aktivní ikonu ★ resp. 🏛.

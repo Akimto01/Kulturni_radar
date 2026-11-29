@@ -87,7 +87,8 @@ i ověřené e-mailové tipy) skončily v jednom denním reportu.
    nebo shodný základ názvu bez závorek při stejném začátku i konci (v3.62) →
 4. vícedenní akce se stejným koncem a podmnožinou názvu (v3.57).
 Ve fuzzy krocích se nepáruje jiný den denní série ani akce v sérii se sérií
-(„X (Série)“, „Akce – Série“; `jeAkceVSerii_`, v3.62).
+(„X (Série)“, „Akce – Série“; `jeAkceVSerii_`, v3.62). Stejnou pojistku od v3.67
+používá i hledání duplicit v samotestu a v listu NÁVRH DUPLICIT (`najdiDuplicity_`).
 Před všemi kroky (v3.66): název, jehož hlavní část (bez závorek a textu za
 pomlčkou) obsahuje klíčová slova aliasu z listu ALIASY, se přejmenuje na jednotný
 název a páruje podle profilu a tohoto názvu bez ohledu na data. Termín řádku se
