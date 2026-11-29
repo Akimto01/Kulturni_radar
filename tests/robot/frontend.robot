@@ -75,11 +75,15 @@ ${JS_POPUP_U_OKRAJE}    (mapa) => (async () => {
 ...    return { posun, otevreno }; })()
 
 *** Test Cases ***
-Hlavička a základní prvky jsou na místě
+Hlavička zobrazuje název KULTURNÍ RADAR, výběr profilu a tlačítko kontroly
     [Tags]    smoke
-    Get Text       ${FRAME} header h1        contains    KULTURNÍ RADAR
-    Get Element    ${FRAME} \#profil-select
-    Get Element    ${FRAME} \#fab
+    [Documentation]    Dávka 9 (AUDIT-SOULADU-TESTU): dřív `Get Element`, který jen
+    ...    vrátí prvek a nic netvrdí. Teď se na viditelnost prvků čeká a tlačítko
+    ...    `#fab` musí mít text „Spustit kontrolu“.
+    Get Text    ${FRAME} header h1    contains    KULTURNÍ RADAR
+    Wait For Elements State    ${FRAME} \#profil-select    visible    timeout=5s
+    Wait For Elements State    ${FRAME} \#fab    visible    timeout=5s
+    Get Text    ${FRAME} \#fab    contains    Spustit kontrolu
 
 Přihlašovací obrazovka nabízí dlaždice profilů k výběru
     [Tags]    smoke
@@ -363,10 +367,20 @@ Notifikace: vygenerování ntfy tématu, uložení a znovunačtení po přihlá�
     Click    ${FRAME} \#filtry-ulozit
     Wait For Elements State    ${FRAME} \#filtry-dialog.open    detached    timeout=${CEKANI_ZAPIS}
 
-Přepínač profilů je naplněn z meta API
+Přepínač profilů nabízí všechny profily z meta API
     [Tags]    ui
-    ${pocet}=    Get Element Count    ${FRAME} \#profil-select option
-    Should Be True    ${pocet} >= 1    Select má mít aspoň jeden profil
+    [Documentation]    Dávka 9 (AUDIT-SOULADU-TESTU): dřív stačila jedna volba z 32.
+    ...    Teď se množina hodnot voleb (`value` = název profilu) musí rovnat
+    ...    množině profilů z `?api=meta`, takže chybí-li profil (třeba s diakritikou),
+    ...    test spadne. Meta API je veřejné a nic netajného nenese.
+    ${meta}=    Načíst meta z API
+    ${ocekavane}=    Evaluate    sorted(p['profil'] for p in $meta['profily'])
+    Should Not Be Empty    ${ocekavane}    Meta nevrací žádný profil
+    Wait For Elements State    ${FRAME} \#profil-select option >> nth=0    attached    timeout=15s
+    ${volby}=    Evaluate JavaScript    ${FRAME} \#profil-select
+    ...    (el) => [...el.options].map(o => o.value).sort()
+    Should Be Equal    ${{ list($volby) }}    ${ocekavane}
+    ...    msg=Volby přepínače profilů se neshodují s profily z ?api=meta
 
 Opakované přepnutí profilu v dropdownu nerozbije appku (regrese v3.12)
     [Tags]    regrese
@@ -404,10 +418,18 @@ Opakované přepnutí profilu v dropdownu nerozbije appku (regrese v3.12)
         Wait For Elements State    ${FRAME} .karta >> nth=0    visible    timeout=15s
     END
 
-Chipy kategorií se vykreslily
+Kategorie chipy odpovídají kategoriím z meta API a mají data-kat
     [Tags]    ui
-    ${pocet}=    Get Element Count    ${FRAME} .chip
-    Should Be True    ${pocet} >= 4    Vše + aspoň 3 kategorie z KRITÉRIÍ
+    [Documentation]    Dávka 9 (AUDIT-SOULADU-TESTU): dřív stačilo `.chip` ≥ 4 (počítaly
+    ...    se i chipy typů míst). Teď se v `#kat-chips` čeká na chip „Vše“ a seznam
+    ...    `data-kat` musí být „Vše“ plus přesně kategorie z `?api=meta` ve stejném pořadí.
+    ${meta}=    Načíst meta z API
+    Wait For Elements State    ${FRAME} \#kat-chips .chip[data-kat="Vše"]    visible    timeout=15s
+    ${chipy}=    Evaluate JavaScript    ${FRAME} \#kat-chips
+    ...    (el) => [...el.querySelectorAll('.chip')].map(c => c.dataset.kat)
+    ${ocekavane}=    Evaluate    ['Vše'] + list($meta['kategorie'])
+    Should Be Equal    ${{ list($chipy) }}    ${ocekavane}
+    ...    msg=Chipy v #kat-chips se neshodují s „Vše“ + kategorie z ?api=meta
 
 Karty akcí se načetly a hlavičky dnů jsou česká data
     [Tags]    smoke    regrese
@@ -535,7 +557,7 @@ Klik na podkategorii-chip skutečně zúží seznam karet
         Wait For Elements State    ${FRAME} .karta >> nth=0    visible    timeout=5s
     END
 
-Sekce stálých míst existuje
+Každá karta stálého místa nese klíč data-misto
     [Tags]    ui
     [Documentation]    v3.64: každá karta stálého místa nese data-misto
     ...    („název|obec“, audit selektorů D), ať jde konkrétní místo vybrat
@@ -651,15 +673,22 @@ Chip typu stálého místa zúží seznam (pokud profil má 2+ typů)
     ...    message=Návrat na „Vše“ nevrátil původní počet míst ${vsech}
 
 
-Karty mají ikony pro Oblíbené a Navštívené
+Každá karta akce má ikonu Oblíbené a ikonu Navštívené
     [Tags]    ui
     [Documentation]    v3.9: jen existence prvků – NEKLIKÁME na ikony (☆/○), protože
     ...                klik zapisuje do produkčního listu OZNAČENÍ. Bezpečné pro
     ...                automatický nedělní běh, protože nic nemutuje.
-    ${hvezdy}=    Get Element Count    ${FRAME} .karta >> nth=0 >> .ikona-oznaceni.hvezda
-    ${fajfky}=    Get Element Count    ${FRAME} .karta >> nth=0 >> .ikona-oznaceni.fajfka
-    Should Be Equal As Integers    ${hvezdy}    1
-    Should Be Equal As Integers    ${fajfky}    1
+    ...                Dávka 9 (AUDIT-SOULADU-TESTU): nejdřív se čeká na kartu (jinak
+    ...                `0 != 1` i při jen pomalém načtení) a kontroluje se každá karta,
+    ...                ne jen první.
+    Wait For Elements State    ${FRAME} .karta >> nth=0    visible    timeout=15s
+    ${karet}=    Get Element Count    ${FRAME} .karta
+    ${bez_hvezdy}=    Get Element Count    ${FRAME} .karta:not(:has(.ikona-oznaceni.hvezda))
+    ${bez_fajfky}=    Get Element Count    ${FRAME} .karta:not(:has(.ikona-oznaceni.fajfka))
+    Should Be Equal As Integers    ${bez_hvezdy}    0
+    ...    msg=Z ${karet} karet nemá ikonu ★ aspoň jedna
+    Should Be Equal As Integers    ${bez_fajfky}    0
+    ...    msg=Z ${karet} karet nemá ikonu ✓ aspoň jedna
 
 Chip Oblíbené filtruje bez zápisu do tabulky
     [Tags]    filtr
@@ -1269,6 +1298,14 @@ Najít dvojici kategorie a podkategorie podle dat
         Wait For Elements State    ${FRAME} \#kat-chips .chip[data-kat="Vše"].active    visible    timeout=5s
     END
     RETURN    ${NONE}
+
+Načíst meta z API
+    [Documentation]    Dávka 9 (AUDIT-SOULADU-TESTU): odpověď veřejného `?api=meta`
+    ...    (profily a kategorie) jako slovník, oracle pro testy, co ověřují obsah UI.
+    ${r}=    GET    ${BASE_URL}    params=api=meta    timeout=20
+    Status Should Be    200    ${r}
+    VAR    ${meta}=    ${r.json()}
+    RETURN    ${meta}
 
 Kategorie ve filtru
     [Documentation]    Seznam kategorií z chipů `#kat-chips` (atribut `data-kat`) bez „Vše“,
