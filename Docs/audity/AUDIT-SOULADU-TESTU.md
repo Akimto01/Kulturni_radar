@@ -93,7 +93,7 @@ Pořadí podle dopadu: nejdřív dávka 1 (zastaví kaskádové pády), pak 2, 3
 | 3 | B5.6 kalendář, přepnutí profilu, podkategorie | 860, 898, 302, 426 | 1 h | hotovo 20. 11. 2026 (čeká na ověření v CI) |
 | 4 | Chip testy: baseline karet, oracle místo `#status`, bez Sleep | 592, 609, 708, 549 | 1,5 h | hotovo 20. 11. 2026 kromě `0 != N` (čeká na ověření v CI) |
 | 5 | Zápisové testy ★/✓/🏛: teardown a klíčová slova na `data-id` | 628, 667, 680, 690 | 1 až 1,5 h | hotovo 29. 11. 2026 (čeká na ověření v CI) |
-| 6 | Notifikace a dialogy: teardown | 217, 150, 167, 194 | 45 min | čeká |
+| 6 | Notifikace a dialogy: teardown | 217, 150, 167, 194 | 45 min | hotovo 29. 11. 2026 (čeká na ověření v CI) |
 | 7 | API třídy vstupů: datumy přes víc profilů, obsah místo echa | api 55, 82, 90, 71 | 1 až 1,5 h | čeká |
 | 8 | B5.5 a textové selektory: místa u diakritiky, `data-kat`, `data-stav` (Index.html) | 59, 345, 391, 406 | 1,5 h | čeká |
 | 9 | Názvy a existenční aserce | 21, 297, 340, 464, 582 | 1 h | čeká |

@@ -266,7 +266,10 @@ Notifikace: vygenerování ntfy tématu, uložení a znovunačtení po přihlá�
     ...    plný cyklus s návratem na konci, stejný princip jako
     ...    plný cyklus ★/✓ testů výš (ne holý zápis bez úklidu). Rotace
     ...    ntfy tématu samotná je bezstavová/nedestruktivní, tu bezpečně
-    ...    provést bez návratu.
+    ...    provést bez návratu. Dávka 6 (#34): při selhání teardown vrátí
+    ...    stránku do výchozího stavu a vypne kanál ntfy na serveru, ať
+    ...    pád uprostřed cyklu nezanechá zapnutý kanál s tématem.
+    [Teardown]    Vrátit notifikace testovacího profilu po selhání
     Click    ${FRAME} \#uzivatel-badge
     Wait For Elements State    ${FRAME} \#filtry-dialog.open    visible    timeout=5s
 
@@ -1335,6 +1338,27 @@ Počkat na data radaru
     ...    testy běží proti prázdnému UI (race condition).
     Wait For Elements State    ${FRAME} .chip >> nth=0     visible    timeout=20s
     Wait For Elements State    ${FRAME} .karta >> nth=0    visible    timeout=20s
+
+Vrátit notifikace testovacího profilu po selhání
+    [Documentation]    [Teardown] zápisového testu notifikací (dávka 6, #34). Po
+    ...    úspěchu nedělá nic, test se vrací sám. Po selhání nejdřív obnoví
+    ...    sdílenou stránku (reload zahodí otevřený dialog a vrátí přihlášení;
+    ...    vlastní [Teardown] přepisuje suite-level, proto se volá tady),
+    ...    pak otevře dialog profilu a idempotentně vypne kanál ntfy, pokud
+    ...    ho server vrací zapnutý.
+    IF    $TEST_STATUS != 'FAIL'    RETURN
+    Obnovit sdílenou stránku po selhání
+    Click    ${FRAME} \#uzivatel-badge
+    Wait For Elements State    ${FRAME} \#filtry-dialog.open    visible    timeout=5s
+    ${zapnuty}=    Get Checkbox State    ${FRAME} \#notif-kanal-ntfy
+    IF    ${zapnuty}
+        Click    ${FRAME} \#notif-kanal-ntfy
+        Click    ${FRAME} \#filtry-ulozit
+        Wait For Elements State    ${FRAME} \#filtry-dialog.open    detached    timeout=${CEKANI_ZAPIS}
+    ELSE
+        Click    ${FRAME} \#filtry-zavrit
+        Wait For Elements State    ${FRAME} \#filtry-dialog.open    detached    timeout=5s
+    END
 
 Obnovit sdílenou stránku po selhání
     [Documentation]    Suite-level Test Teardown, volaný jen po selhání testu
