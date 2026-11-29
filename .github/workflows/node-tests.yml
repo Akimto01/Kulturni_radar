@@ -93,6 +93,11 @@ jobs:
       - name: Samotest kontroly úniku
         run: bash .github/scripts/kontrola-uniku.sh --test
 
+      # Samotest AI revize diffu (pilot, BACKLOG „Nezávislá AI revize“): offline nad připravenými
+      # odpověďmi modelů, bez API klíčů a bez sítě.
+      - name: Samotest AI revize
+        run: python .github/scripts/ai-revize.py --test
+
       # Samotest varování „kód změněn, dokument ne“ (dočasné git repo, jen varování, bez sítě) a
       # kontrola, že mapa kód -> dokument v repu je celá (dokumenty a funkce existují). Samotest
       # ověřuje mapu v repu i sám (poslední zkouška), takže při rozbité mapě selže.
