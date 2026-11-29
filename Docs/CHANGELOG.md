@@ -1,5 +1,10 @@
 # Changelog
 
+## Docs: GIF z běhu testů v README (#14) – 29. 11. 2026
+- README (sekce Testy v číslech) má GIF `Docs/media/beh-testu.gif` z běhu nezapisujících E2E testů proti produkci: filtry, stálá místa, kalendář, mapa s popupem a zvýraznění karty (~15 s, 800 px, 4,5 MB).
+- Vznik: lokální běh `--include filtrORkalendarORmapa --exclude zapisORkrehky` (14 testů, 13 PASS, 1 SKIP podkategorie) s nahráváním videa Browser Library v dočasné kopii sady mimo repo, převod přes ffmpeg, záznam zpomalený 1,5×.
+- Přihlašovací obrazovka (dlaždice se jmény profilů, maskovaný PIN) je z GIFu vystřižená, GIF začíná až po přihlášení. Snímky prošlé: bez PINu, ntfy tématu, echo adresy a dat z KRITÉRIÍ.
+
 ## Testy: dávka 5 sjednocení s architekturou, zápisové testy ★/✓/🏛 podle data-id (#34) – 29. 11. 2026
 - Zápisové testy označení (★ do filtru, ★, ✓, 🏛) si zapamatují `data-id` první karty a klikají i čtou stav přes něj, ne přes `nth=0`. Teardown `Vrátit ikonu zapamatované karty` vrací stav téže karty a při pádu před zapamatováním karty nedělá nic.
 - Pojistka architektury: `nth_selektory` 60 → 49.
