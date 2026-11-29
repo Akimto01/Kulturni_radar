@@ -165,7 +165,7 @@ tagům (mapa, kalendář, filtry, zápisy), s vlastním setupem každé suity.
 |---|---|---|
 | Page objecty | Robot Framework nepoužívá třídy stránek; jejich roli plní **klíčová slova nad stabilními selektory** (`data-*` atributy přímo v appce) | `Přihlásit se do radaru`, `Otevřít radar na mobilním viewportu` |
 | Vrstva opakovaných kroků | sdílená klíčová slova ve `frontend.robot` | `Ověřit plný cyklus označení (přidat i odebrat) s reloadem` (★, ✓ i 🏛) |
-| Fixtures | `Suite Setup` (otevření prohlížeče, přihlášení testovacího profilu), `[Teardown]` s návratem stavu; v Node harness se stuby | `Otevřít radar`; teardown `Nastavit ikonu první karty na` |
+| Fixtures | `Suite Setup` (otevření prohlížeče, přihlášení testovacího profilu), `[Teardown]` s návratem stavu; v Node harness se stuby | `Otevřít radar`; teardown `Vrátit ikonu zapamatované karty` (karta podle `data-id`) |
 | Testovací data | testovací profil `rf-test`, výchozí město Brno, dynamicky vybraná města (s diakritikou, dosud neprohledaná) | město s diakritikou se vybírá za běhu z dat API |
 | Stuby a mocky | stuby Google API v harnessu; služby, které unit test nemá použít, vyhazují výjimku | `UrlFetchApp` v unit testu = okamžitý pád |
 | Fault injection | ruční, v prohlížeči (zpožděná odpověď přes obal `fetch`) | důkaz závodu odpovědí v3.61 |
