@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Kulturní radar Index.html v3.68 – #status nese data-stav (testy nezávislé na textu hlášek) -->
+<!-- Kulturní radar Index.html v3.68 – #status nese data-stav a karta data-podkat (testy nezávislé na textu a datech) -->
 <html lang="cs">
 <head>
 <meta charset="utf-8">
@@ -1904,11 +1904,20 @@
     main.prepend(fragment);
   }
 
+  /** PURE (v3.68): podkategorie akce pro atribut `data-podkat` na kartě,
+   *  oddělené svislítkem (hodnoty slovníku obsahují mezery i lomítka, svislítko
+   *  ne). Akce bez podkategorie = prázdný řetězec. Testy podle něj vybírají
+   *  dvojici kategorie a podkategorie z dat, ne natvrdo. */
+  function podkategorieProAtribut_(a) {
+    return (a.podkategorie || []).join('|');
+  }
+
   function vytvorKartu(a, opts) {
     const el = document.createElement('div');
     el.className = 'karta' + (a.stav === 'zrušeno' ? ' zruseno' : '');
     const kat0 = (a.kategorie[0] || '').toLowerCase();
     el.dataset.kat = kat0;
+    el.dataset.podkat = podkategorieProAtribut_(a);   // v3.68
     el.dataset.id = a.id || '';
 
     const jeProbiha = opts === true;                                  // legacy: sekce „Probíhá / dlouhodobé“

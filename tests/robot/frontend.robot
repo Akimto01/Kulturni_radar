@@ -10,6 +10,7 @@ Documentation     E2E testy frontendu Kulturního radaru (Browser Library / Play
 ...               robot --variable SITE_URL:https://script.google.com/macros/s/.../exec ^
 ...               --variable FRAME:"id=sandboxFrame >>> id=userHtmlFrame >>>" tests/robot/frontend.robot
 Library           Browser
+Library           RequestsLibrary
 Resource          resources.robot
 Suite Setup       Otevřít radar
 Suite Teardown    Close Browser
@@ -35,6 +36,17 @@ ${JS_VIDITELNY_PIN}    (mapa) => (async () => {
 ...    return [...mapa.querySelectorAll('.leaflet-marker-icon')].findIndex((p) => {
 ...    const r = p.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2;
 ...    return x > k.left + 20 && x < k.right - 20 && y > k.top + 20 && y < k.bottom - 20; }); })()
+# Dávka 8 (#34): z karet vybrané kategorie PŘED kliknutím na podkategorii spočítá
+# pro každý podkategorie-chip, kolik karet ji má v data-podkat (oddělovač |,
+# Index.html v3.68). Vrací první podkategorii, kde 1 <= očekávaný < počet karet
+# kategorie, jinak null. Hodnoty RF spojí mezerou, proto bez komentářů // uvnitř.
+${JS_ZUZUJICI_PODKATEGORIE}    (el) => { const karty = [...el.ownerDocument.querySelectorAll('.karta')];
+...    const vsech = karty.length;
+...    for (const c of el.querySelectorAll('.chip')) { const p = c.dataset.kat;
+...    const n = el.ownerDocument.querySelectorAll('.karta[data-kat][data-podkat]').length === vsech
+...    ? karty.filter((k) => k.dataset.podkat.split('|').includes(p)).length : 0;
+...    if (n >= 1 && n < vsech) return { podkat: p, ocekavany: n, pocet_kategorie: vsech }; }
+...    return null; }
 # #77: test „Popup pinu u okraje mapy zůstane otevřený po automatickém posunu“.
 # Hodnoty RF spojí mezerou, proto bez komentářů // uvnitř.
 ${JS_POPUP_U_OKRAJE}    (mapa) => (async () => {
@@ -106,11 +118,15 @@ Přepnutí na město s diakritikou načte jeho akce (regrese v3.65)
     [Documentation]    v3.65 (Index.html): api() předávalo profil zakódovaný
     ...    dvakrát, takže každé město s diakritikou (Plzeň, Zlín, Třinec…)
     ...    ukazovalo na kulturniradar.cz 0 akcí i míst – od statického webu
-    ...    (v3.15) až do 27. 10. 2026. Testy jely jen s Brnem. Test projde
-    ...    všechna prohledaná města s diakritikou (jedno bez budoucích akcí
-    ...    ho nesmí shodit) a přes město „nikdy neprohledáno“ (0 karet) ověří,
-    ...    že se u aspoň jednoho načetly akce nebo stálá místa (chyba v3.65
-    ...    postihla obojí). Prázdný stav se pozná podle `data-stav`, ne textu.
+    ...    (v3.15) až do 27. 10. 2026. Testy jely jen s Brnem. Dávka 8 (#34):
+    ...    test projde prohledaná města s diakritikou a přímým dotazem na API
+    ...    (parametr kóduje requests, správně) zjistí první, které má akce
+    ...    viditelné v seznamu nebo stálá místa. Na něj přepne přes město
+    ...    „nikdy neprohledáno“ (prázdný stav podle `data-stav`, ne textu)
+    ...    a vyžaduje kartu akce nebo místa (chyba v3.65 postihla obojí).
+    ...    Když žádné město s diakritikou podle API data nemá, test se
+    ...    přeskočí (Skip If, stav dat); selže, jen když město data má
+    ...    a appka je nezobrazí.
     ${puvodni}=    Get Property    ${FRAME} \#profil-select    value
     ${diakritika}=    Evaluate JavaScript    ${FRAME} \#profil-select
     ...    (el) => [...el.options].filter(o => /[^\x00-\x7F]/.test(o.value) && !o.text.includes('nikdy neprohledáno') && o.value !== el.value).map(o => o.value)
@@ -118,15 +134,19 @@ Přepnutí na město s diakritikou načte jeho akce (regrese v3.65)
     ...    (el) => { const o = [...el.options].find(o => o.text.includes('nikdy neprohledáno') && o.value !== el.value); return o ? o.value : ''; }
     Skip If    not $diakritika or '${prazdny}' == ''
     ...    Chybí prohledané město s diakritikou nebo město „nikdy neprohledáno“ – test nemá co ověřit.
-    ${nacteno}=    Načíst některé město s diakritikou    ${diakritika}    ${prazdny}
+    ${mesto}=    První město s daty podle API    ${diakritika}
+    Skip If    not $mesto
+    ...    Žádné prohledané město s diakritikou (${diakritika}) dnes podle API nemá viditelné akce ani stálá místa – stav dat, ne chyba appky.
+    Select Options By    ${FRAME} \#profil-select    value    ${prazdny}
+    Wait For Elements State    ${FRAME} \#status[data-stav="neprohledano"]    visible    timeout=15s
+    Select Options By    ${FRAME} \#profil-select    value    ${mesto}
+    Wait For Elements State    ${FRAME} :is(.karta, .misto-karta) >> nth=0    visible    timeout=15s
+    ...    message=Město ${mesto} má podle API akce nebo stálá místa, ale appka žádné neukázala – vrátilo se dvojité kódování profilu?
     # Návrat na původní profil (navazující testy s ním počítají), opět přes
     # prázdné město, ať je návrat pozorovatelný.
     Select Options By    ${FRAME} \#profil-select    value    ${prazdny}
     Wait For Elements State    ${FRAME} \#status[data-stav="neprohledano"]    visible    timeout=15s
     Select Options By    ${FRAME} \#profil-select    value    ${puvodni}
-    Wait For Elements State    ${FRAME} .karta >> nth=0    visible    timeout=15s
-    Should Be True    ${nacteno}
-    ...    Žádné z měst s diakritikou (${diakritika}) neukázalo akce ani stálá místa – vrátilo se dvojité kódování profilu?
     Wait For Elements State    ${FRAME} .karta >> nth=0    visible    timeout=15s
 
 Anonymní režim: appka funguje bez přihlášení a ★ vyžádá login (vlastní stránka)
@@ -481,26 +501,36 @@ Klik na podkategorii-chip skutečně zúží seznam karet
     [Documentation]    v3.56 (testovací dluh, krok 3 auditu): test výš
     ...    ověřuje jen strukturální chování #podkat-chips (prázdný/plný
     ...    kontejner), ne že klik na konkrétní podkategorii skutečně
-    ...    zúží seznam karet. Dávka 8 (#34): kategorie ani podkategorie
-    ...    nejsou natvrdo (dřív „festivaly“ a „dětský“, předpoklad dat
-    ...    jednoho města). Test projde kategorie z chipů (`data-kat`) a
-    ...    vezme první dvojici, kde klik na podkategorii seznam KONKRÉTNĚ
-    ...    zúží (ne triviální shoda, kdy podkategorie pokrývá všechny akce
-    ...    kategorie). Když žádná taková dvojice v datech není, test se
-    ...    hlasitě přeskočí (Skip If, B5.6), ne tiše projde; filtr se
-    ...    vrací na „Vše“ ve FINALLY.
+    ...    zúží seznam karet. Dávka 8 (#34): dvojice kategorie a podkategorie
+    ...    není natvrdo (dřív „festivaly“ a „dětský“, data jednoho města),
+    ...    vybírá se podle DAT před kliknutím na podkategorii: po zapnutí
+    ...    kategorie se spočítají karty a u každého podkategorie-chipu karty,
+    ...    které tu podkategorii mají v `data-podkat` (Index.html v3.68).
+    ...    Bere se první dvojice, kde 1 <= očekávaný počet < počet karet
+    ...    kategorie; žádná taková = Skip If (stav dat, ne chování filtru).
+    ...    Po kliknutí musí karet být přesně očekávaný počet, druhý klik
+    ...    vrátí počet kategorie. O SKIPu tak filtr nikdy nerozhoduje.
+    ...    Podkategorie i kategorie se vrací na „Vše“ ve FINALLY.
     ${kategorie}=    Kategorie ve filtru
     Skip If    not $kategorie    V datech profilu není žádná kategorie – test nemá co ověřit v tomto běhu.
-    VAR    ${zuzeno}=    ${FALSE}
     TRY
-        FOR    ${kat}    IN    @{kategorie}
-            ${zuzeno}=    Podkategorie zužuje kategorii    ${kat}
-            IF    ${zuzeno}    BREAK
-        END
-        Skip If    not ${zuzeno}
-        ...    Žádná podkategorie dnes nezúží seznam karet své kategorie – test nemá co ověřit v tomto běhu.
+        ${dvojice}=    Najít dvojici kategorie a podkategorie podle dat    ${kategorie}
+        Skip If    not $dvojice
+        ...    Žádná podkategorie dnes podle data-podkat nepokrývá jen část karet své kategorie – stav dat, test nemá co ověřit.
+        VAR    ${chip}=    ${FRAME} \#podkat-chips .chip[data-kat="${dvojice}[podkat]"]
+        Click    ${chip}
+        Wait For Elements State    ${chip}.active    visible    timeout=5s
+        Get Element Count    ${FRAME} .karta    ==    ${dvojice}[ocekavany]
+        ...    message=Podkategorie ${dvojice}[podkat] v kategorii ${dvojice}[kat] má podle data-podkat ${dvojice}[ocekavany] karet z ${dvojice}[pocet_kategorie], filtr ukázal jiný počet
+        Click    ${chip}
+        Wait For Elements State    ${chip}.active    detached    timeout=5s
+        Get Element Count    ${FRAME} .karta    ==    ${dvojice}[pocet_kategorie]
+        ...    message=Druhý klik (toggle off podkategorie ${dvojice}[podkat]) se měl vrátit na ${dvojice}[pocet_kategorie] karet kategorie ${dvojice}[kat]
     FINALLY
-        # Úklid i při SKIPu a pádu: filtr kategorií zpět na „Vše" pro další testy.
+        # Úklid i při SKIPu a pádu: zapnuté podkategorie vypnout (ukládají se
+        # do localStorage profilu) a filtr kategorií zpět na „Vše“.
+        Evaluate JavaScript    ${FRAME} \#podkat-chips
+        ...    (el) => el.querySelectorAll('.chip.active').forEach((c) => c.click())
         Click    ${FRAME} \#kat-chips .chip[data-kat="Vše"]
         Wait For Elements State    ${FRAME} .karta >> nth=0    visible    timeout=5s
     END
@@ -1202,54 +1232,42 @@ Ověřit filtr chipu a návrat
     Get Element Count    ${FRAME} .karta    ==    ${vsech}
     ...    message=Opětovný klik na chip ${chip} nevrátil plný seznam (${vsech} karet)
 
-Načíst některé město s diakritikou
-    [Documentation]    Projde města z argumentu, každé přes město „nikdy neprohledáno“
-    ...    (ať staré karty nesplní čekání na nové). Vrací, zda se u některého načetly
-    ...    akce nebo stálá místa; město bez nich jen zapíše varování a zkusí další.
-    [Arguments]    ${mesta}    ${prazdny}
-    VAR    ${nacteno}=    ${FALSE}
+První město s daty podle API
+    [Documentation]    Vrátí první město ze seznamu, které má podle přímého dotazu na API
+    ...    (`?api=events` a `?api=places`, parametr kóduje requests správně) aspoň jednu akci
+    ...    viditelnou v seznamu (ne „proběhlo“, ne „neověřeno“ bez URL) nebo stálé místo.
+    ...    Žádné takové = prázdný řetězec (stav dat). Orákulum nezávislé na frontendu:
+    ...    chyba v3.65 byla v kódování ve frontendu, přímé API ji nevidí.
+    [Arguments]    ${mesta}
     FOR    ${mesto}    IN    @{mesta}
-        Select Options By    ${FRAME} \#profil-select    value    ${prazdny}
-        Wait For Elements State    ${FRAME} \#status[data-stav="neprohledano"]    visible    timeout=15s
-        Select Options By    ${FRAME} \#profil-select    value    ${mesto}
-        TRY
-            Wait For Elements State    ${FRAME} :is(.karta, .misto-karta) >> nth=0    visible    timeout=15s
-            VAR    ${nacteno}=    ${TRUE}
-            BREAK
-        EXCEPT    *    type=GLOB
-            Log    Město ${mesto} nemá ani akce, ani stálá místa, zkouším další.    WARN
+        ${akce}=    GET    ${BASE_URL}    params=${{ {'api': 'events', 'profil': $mesto} }}    timeout=30
+        ${mista}=    GET    ${BASE_URL}    params=${{ {'api': 'places', 'profil': $mesto} }}    timeout=30
+        ${viditelne}=    Evaluate    [a for a in $akce.json().get('akce', []) if a.get('stav') != 'proběhlo' and (a.get('stav') != 'neověřeno' or str(a.get('url') or '').strip())]
+        ${pocet}=    Evaluate    len($viditelne) + len($mista.json().get('mista', []))
+        IF    ${pocet} > 0    RETURN    ${mesto}
+        Log    Město ${mesto} podle API nemá viditelné akce ani stálá místa, zkouším další.
+    END
+    RETURN    ${EMPTY}
+
+Najít dvojici kategorie a podkategorie podle dat
+    [Documentation]    Postupně zapíná kategorie z `${kategorie}` a z karet PŘED kliknutím na
+    ...    podkategorii (atribut `data-podkat`) hledá podkategorii s 1 <= očekávaný počet karet
+    ...    < počet karet kategorie. Vrací slovník kat, podkat, ocekavany, pocet_kategorie
+    ...    a nechá tu kategorii zapnutou; žádná taková dvojice = ${NONE} a filtr na „Vše“.
+    ...    Filtr podkategorie se při hledání nezapíná, rozhodují jen data.
+    [Arguments]    ${kategorie}
+    FOR    ${kat}    IN    @{kategorie}
+        Click    ${FRAME} \#kat-chips .chip[data-kat="${kat}"]
+        Wait For Elements State    ${FRAME} \#kat-chips .chip[data-kat="${kat}"].active    visible    timeout=5s
+        ${dvojice}=    Evaluate JavaScript    ${FRAME} \#podkat-chips    ${JS_ZUZUJICI_PODKATEGORIE}
+        IF    $dvojice
+            VAR    &{vysledek}=    &{dvojice}    kat=${kat}
+            RETURN    ${vysledek}
         END
+        Click    ${FRAME} \#kat-chips .chip[data-kat="Vše"]
+        Wait For Elements State    ${FRAME} \#kat-chips .chip[data-kat="Vše"].active    visible    timeout=5s
     END
-    RETURN    ${nacteno}
-
-Podkategorie zužuje seznam
-    [Documentation]    Klikne na podkategorii-chip, zapamatuje počet karet a klikem zpět ověří návrat
-    ...    na `${pocet_kategorie}`. Vrací ${TRUE}, když byl počet po prvním kliku menší.
-    [Arguments]    ${kat}    ${podkat}    ${pocet_kategorie}
-    Click    ${FRAME} \#podkat-chips .chip[data-kat="${podkat}"]
-    Wait For Elements State    ${FRAME} \#podkat-chips .chip[data-kat="${podkat}"].active    visible    timeout=5s
-    ${pocet_zuzeny}=    Get Element Count    ${FRAME} .karta
-    Click    ${FRAME} \#podkat-chips .chip[data-kat="${podkat}"]
-    Wait For Elements State    ${FRAME} \#podkat-chips .chip[data-kat="${podkat}"].active    detached    timeout=5s
-    Get Element Count    ${FRAME} .karta    ==    ${pocet_kategorie}
-    ...    message=Druhý klik (toggle off podkategorie ${podkat}) se měl vrátit na původní počet karet kategorie ${kat}
-    ${zuzuje}=    Evaluate    ${pocet_zuzeny} < ${pocet_kategorie}
-    RETURN    ${zuzuje}
-
-Podkategorie zužuje kategorii
-    [Documentation]    Vybere kategorii a zkusí její podkategorie-chipy: vrací ${TRUE}, když klik
-    ...    na některou seznam karet zúží (druhý klik ho musí vrátit na původní počet).
-    [Arguments]    ${kat}
-    Click    ${FRAME} \#kat-chips .chip[data-kat="${kat}"]
-    Wait For Elements State    ${FRAME} .karta >> nth=0    visible    timeout=5s
-    ${pocet_kategorie}=    Get Element Count    ${FRAME} .karta
-    ${podkategorie}=    Evaluate JavaScript    ${FRAME} \#podkat-chips
-    ...    (el) => [...el.querySelectorAll('.chip')].map(c => c.dataset.kat)
-    FOR    ${podkat}    IN    @{podkategorie}
-        ${zuzuje}=    Podkategorie zužuje seznam    ${kat}    ${podkat}    ${pocet_kategorie}
-        IF    ${zuzuje}    RETURN    ${TRUE}
-    END
-    RETURN    ${FALSE}
+    RETURN    ${NONE}
 
 Kategorie ve filtru
     [Documentation]    Seznam kategorií z chipů `#kat-chips` (atribut `data-kat`) bez „Vše“,
