@@ -1210,14 +1210,15 @@ Cíl dne musí být poblíž horního okraje viewportu
 Ověřit filtr chipu a návrat
     [Documentation]    Klik na chip je čistě klientský filtr (synchronní překreslení). Po
     ...    kliku se čeká na stav chipu (`.active`), ne na čas. Výsledek je buď skutečný
-    ...    prázdný stav (`#status` s `data-stav` „prazdny-filtr“ nebo „neprohledano“, ne
-    ...    „nacitani“ ani „chyba“), nebo užší seznam; u `${ikona}` musí být každá
+    ...    prázdný stav (`#status` s `data-stav` „prazdny-filtr“, „neprohledano“ nebo
+    ...    „prazdny-seznam“, tedy prázdný seznam speciálního pohledu jako ❓ Neověřeno;
+    ...    ne „nacitani“ ani „chyba“), nebo užší seznam; u `${ikona}` musí být každá
     ...    zbylá karta opravdu označená. Druhý klik vrátí plný počet karet.
     [Arguments]    ${chip}    ${vsech}    ${ikona}=${NONE}
     Click    ${FRAME} ${chip}
     Wait For Elements State    ${FRAME} ${chip}.active    visible    timeout=5s
     ${prazdny}=    Get Element Count
-    ...    ${FRAME} \#status[data-stav="prazdny-filtr"], \#status[data-stav="neprohledano"]
+    ...    ${FRAME} \#status[data-stav="prazdny-filtr"], \#status[data-stav="neprohledano"], \#status[data-stav="prazdny-seznam"]
     ${filtrovanych}=    Get Element Count    ${FRAME} .karta
     Should Be True    ${prazdny} == 1 or ${filtrovanych} < ${vsech}
     ...    msg=Filtr ${chip} buď ukáže hlášku prázdného stavu, nebo užší podmnožinu karet (karet ${filtrovanych} z ${vsech})
