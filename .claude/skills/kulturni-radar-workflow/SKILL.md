@@ -1057,6 +1057,19 @@ Nastavení pohledů boardu (claude-in-chrome): po kliknutí na „Save view“ G
   počet bezpečnostních nálezů: detail jen lokálně přes `--lokalne` (postup v PROVOZ.md, sekce
   Pilot), do issue ani PR ho nepsat. Prompt pro recenzenty je v `.github/scripts/ai-revize-prompt.md`;
   typický šum v nálezech řešit doplněním sekce „Co nehlásit“, ne filtrováním ve skriptu.
+- **Job `revize` se při pádu jobu `claude` nespustí** (29. 11. 2026, #92): má `needs: claude`,
+  takže u neúspěšného běhu (pád Clauda, testů nebo kontrol) AI revize nevznikne a zachráněná
+  práce z artefaktu ji nemá. Při ruční záchraně počítat s review bez ní.
+- **RF proti náhledu větve Cloudflare před merge změn `Index.html`** (29. 11. 2026, PR #93):
+  Cloudflare Pages staví náhled každé pushnuté větve. Upravené frontend testy pustit proti němu
+  (`RADAR_SITE_URL=https://<větev>.kulturni-radar-294.pages.dev`, lomítka ve jméně větve
+  nahrazena pomlčkou), backend zůstává produkční. Po pushi nejdřív počkat na check
+  „Cloudflare Pages“ a ověřit, že náhled obsahuje novou funkci (`curl -s <náhled> | grep -c
+  <nová funkce>`): běh spuštěný dřív jede proti starému náhledu (PR #93: SKIP podkategorie,
+  protože `data-podkat` ještě chyběl). Plný `rf-tests.yml` až po nasazení na produkci.
+- **504 u `gh pr merge`** (29. 11. 2026, PR #90): merge mohl na GitHubu proběhnout i přes
+  chybu. Nejdřív ověřit `gh pr view N --json state,mergeCommit`; při `MERGED` jen ručně smazat
+  vzdálenou větev (`git push origin --delete <větev>`), merge naslepo neopakovat.
 - **Dočasná větev pro zkoušku** (např. vynucené selhání) spouští všechna CI, takže mail o pádu
   Node testů nebo RF na ní je očekávaný; větev po zkoušce smazat lokálně i na GitHubu
   (19. 11. 2026, docasne/obnova-34).
