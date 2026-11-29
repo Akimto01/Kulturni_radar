@@ -1,5 +1,12 @@
 # Changelog
 
+## CI: job revize v pilotu, krok 2 (#92) – 29. 11. 2026
+- **`claude-pilot.yml`, nový job `revize`** mezi `claude` a `pr`: `needs: claude`, jen `contents: read`, `continue-on-error: true`, `timeout-minutes: 10`. Checkout `main` jen kvůli skriptům, patch se neaplikuje ani nespouští (kód z diffu nesmí běžet v jobu se secrets). Před odesláním `kontrola-uniku.sh` nad staženým artefaktem; při nálezu se revize neodešle a do PR jde „AI revize přeskočena (kontrola úniku)“. Klíče `OPENAI_API_KEY` a `GEMINI_API_KEY` a proměnné `OPENAI_MODEL` a `GEMINI_MODEL` dostane jen krok s `ai-revize.py`. Výstup jako artefakt `ai-revize`.
+- **Job `claude`:** do artefaktu `claude-vystup` přidává `zadani.md`, takže job `revize` nepotřebuje `issues: read`.
+- **Job `pr`:** `needs: [claude, revize]` s podmínkou `!cancelled() && needs.claude.result == 'success'` (běží i při selhání revize, ne po ručním zrušení), stáhne artefakt `ai-revize` (smí chybět) a do těla PR vloží `revize.md`, jinak řádek „AI revize neproběhla“.
+- Ověření: actionlint bez nálezů, lokální simulace kroků (kontrola úniku propustí čistý artefakt a zastaví téma ntfy, tělo PR s revizí, bez revize a po přeskočení). Do nastavení klíčů (krok 3 a 4 #92) dostane každý PR z pilotu řádek „přeskočeno (chybí klíč nebo model)“.
+- Dokumentace: PROVOZ.md (sekce Pilot, odstavec Poradní AI revize), BACKLOG (krok 2 hotový).
+
 ## CI: skript AI revize diffu z pilotu, krok 1 (OpenAI, Gemini) – 29. 11. 2026
 - **Proč:** nápad z 28. 11. 2026 (BACKLOG, „Nezávislá AI revize diffu v pilotu“): dva další modely jako poradní recenzenti PR z pilotu, shoda 2/2 je silnější signál než nález jednoho modelu. Krok 1 je skript, offline a bez zásahu do pilotu; job `revize` v `claude-pilot.yml` (krok 2) a ověření s klíči (krok 4) teprve přijdou.
 - **`.github/scripts/ai-revize.py`:** stejný prompt pro OpenAI (Chat Completions, JSON režim) a Gemini (generateContent, JSON), volání přes `urllib` bez nové závislosti, modely jen z proměnných `OPENAI_MODEL` a `GEMINI_MODEL` (bez proměnné nebo klíče se model přeskočí). Validace odpovědi (neplatná = model „bez výsledku“, ne pád), sloučení nálezů (2/2 = stejný soubor a shodná kotva nebo řádky do vzdálenosti 5), `revize.md` pro tělo PR (ošetřený text: bez HTML a svislítek, `@jméno` ve zpětných apostrofech) a `revize.json`. Bezpečnostní nálezy v PR, JSON i na stdout jen jako počet, detail jen přes `--lokalne`; surové odpovědi se nikam nevypisují. Skript vždy končí kódem 0.

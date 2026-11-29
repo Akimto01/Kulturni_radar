@@ -139,6 +139,8 @@ jobs:
           git add -N .
           git diff --binary > "$RUNNER_TEMP/vystup/zmeny.patch"
           cp "$RUNNER_TEMP/shrnuti.md" "$RUNNER_TEMP/vystup/"
+          # Zadání pro AI revizi (#92): job revize pak nepotřebuje issues: read.
+          [ -f "$RUNNER_TEMP/zadani.md" ] && cp "$RUNNER_TEMP/zadani.md" "$RUNNER_TEMP/vystup/"
           wc -l "$RUNNER_TEMP/vystup/zmeny.patch"
 
       - uses: actions/upload-artifact@v6
@@ -148,9 +150,69 @@ jobs:
           path: ${{ runner.temp }}/vystup/
           retention-days: 7
 
-  # Jediný job s právem zápisu. Nespouští žádný kód z repa (ani testy), jen git a gh.
-  pr:
+  # Poradní AI revize diffu modely OpenAI a Gemini (#92, BACKLOG „Nezávislá AI revize“).
+  # Jediný job s klíči k cizím API: jen contents: read, patch se neaplikuje ani nespouští
+  # (kód z diffu nesmí běžet v jobu se secrets), checkout main jen kvůli skriptům.
+  # continue-on-error: výpadek cizího API ani chyba skriptu nezastaví vznik PR.
+  revize:
     needs: claude
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: claude-vystup
+          path: ${{ runner.temp }}/vystup
+
+      # Před odesláním ven kontrola úniku nad artefaktem. Běží bez NTFY_TOPIC a RF_TEST_PIN
+      # (job claude je nemá a API smoke běží bez tajných hodnot), hlídá vzor ntfy témat
+      # profilů. Kdyby job claude dostal další secret, doplnit jeho hledání i sem.
+      - name: Kontrola úniku před odesláním
+        id: unik
+        run: |
+          if bash .github/scripts/kontrola-uniku.sh "$RUNNER_TEMP/vystup"; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Jen tento krok má klíče. Skript nevypisuje surové odpovědi ani detail bezpečnostních
+      # nálezů (logy veřejného repa jsou veřejné), jen stavy a počty.
+      - name: AI revize (OpenAI, Gemini)
+        if: steps.unik.outputs.ok == 'true'
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+        run: python3 .github/scripts/ai-revize.py --artefakt "$RUNNER_TEMP/vystup" --vystup "$RUNNER_TEMP/revize"
+
+      - name: Revize přeskočena (kontrola úniku)
+        if: steps.unik.outputs.ok != 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/revize"
+          printf '## AI revize (poradní)\n\nAI revize přeskočena (kontrola úniku).\n' > "$RUNNER_TEMP/revize/revize.md"
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ai-revize
+          path: ${{ runner.temp }}/revize/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # Jediný job s právem zápisu. Nespouští žádný kód z repa (ani testy), jen git a gh.
+  # Čeká i na revizi, ale běží bez ohledu na její výsledek; ruční zrušení běhu PR nevytvoří.
+  pr:
+    needs: [claude, revize]
+    if: ${{ !cancelled() && needs.claude.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -173,6 +235,13 @@ jobs:
           name: claude-vystup
           path: ${{ runner.temp }}/vystup
 
+      # Revize je poradní a nemusí existovat (výpadek API, chyba skriptu): pak jen řádek v PR.
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: ai-revize
+          path: ${{ runner.temp }}/revize
+
       - name: Větev, commit a PR (draft)
         env:
           GH_TOKEN: ${{ github.token }}
@@ -190,6 +259,10 @@ jobs:
           git apply --index "$d/zmeny.patch"
           git commit -m "Claude pilot: issue #$ISSUE"
           git push "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "$vetev"
-          { cat "$d/shrnuti.md"; echo; echo "Issue #$ISSUE, běh ${{ github.run_id }}. Draft, merge a nasazení ručně; CI na PR spustit ručně (PR od tokenu workflow ho nespouští)."; } > "$RUNNER_TEMP/pr.md"
+          {
+            cat "$d/shrnuti.md"; echo
+            if [ -s "$RUNNER_TEMP/revize/revize.md" ]; then cat "$RUNNER_TEMP/revize/revize.md"; else echo "AI revize neproběhla."; fi
+            echo; echo "Issue #$ISSUE, běh ${{ github.run_id }}. Draft, merge a nasazení ručně; CI na PR spustit ručně (PR od tokenu workflow ho nespouští)."
+          } > "$RUNNER_TEMP/pr.md"
           url=$(gh pr create --draft --base main --head "$vetev" --title "Claude pilot: issue #$ISSUE" --body-file "$RUNNER_TEMP/pr.md")
           gh issue comment "$ISSUE" --body "Pilot Claude Code připravil draft PR: $url"
