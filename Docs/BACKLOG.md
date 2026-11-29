@@ -52,7 +52,7 @@ Plán z 28. 10. 2026 po auditu a měření pokrytí: nejdřív ověřit, pak zpe
 12. ~~**Přímý API test přihlášení** (login přes skutečné API).~~ **HOTOVO 19. 11. 2026** (PR #83, 3 testy v `api.robot`, první implementace pilotem Claude Code Action #82). → issue #43
 13. ~~**Sdílený skript kontroly úniku** (~30 min, položky v Testovacím dluhu) a **hlídání počtů testů v README skriptem** (~30 min)~~ **HOTOVO 29. 10. 2026 (README), 20. 11. 2026 (kontrola úniku)**; katalog testů (#44) je ve Fázi 6, bod 19. → issue #45, #46
 14. **Sjednocení testů s architekturou, zbylé dávky** (4, 6 až 10; zbývá z ~12 h). → issue #34
-15. **Video nebo GIF z běhu testů** (~30 min) a 3 screenshoty do README jako produktový přehled (~20 min). → issue #14
+15. ~~**Video nebo GIF z běhu testů** (~30 min) a 3 screenshoty do README jako produktový přehled (~20 min).~~ **HOTOVO 29. 11. 2026** (GIF `Docs/media/beh-testu.gif` a 3 screenshoty, znovu vygenerovatelné přes `Docs/media/screenshoty.robot`, viz CHANGELOG). → issue #14
 
 **Fáze 6 – dokumentace a přehled projektu (Cíl 1):**
 Pořadí: AGENTS.md, smoke, rozcestník, katalog, kontrola odkazů, případová studie, linter, OpenAPI, ostatní. Revizní issues (model hrozeb, osobní údaje, případová studie, čtvrtletně) se zakládají až s prvním vytvořením dokumentu.

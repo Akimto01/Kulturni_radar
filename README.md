@@ -86,6 +86,15 @@ Ukázka běhu nezapisujících E2E testů proti produkci (filtry, kalendář a m
   kvalita hledání AI, náklady) a denní hlídač vynechané kontroly. Selhání se
   hlásí stejnými kanály, systém neumí selhat potichu.
 
+### Ukázky
+
+Seznam akcí s filtry, mapa s popupem pinu a kalendář na mobilu (anonymní režim, bez přihlášení):
+
+<img src="Docs/media/screenshot-seznam.png" alt="Seznam akcí podle dnů s filtry kategorií" width="49%"> <img src="Docs/media/screenshot-mapa.png" alt="Mapa akcí s otevřeným popupem pinu" width="49%">
+<img src="Docs/media/screenshot-kalendar.png" alt="Kalendář na mobilu s náhledem akcí dne" width="25%">
+
+Snímky jdou znovu vygenerovat z kořene repa příkazem `robot --output NONE --report NONE --log NONE Docs/media/screenshoty.robot` (postup a zmenšení mapy v [screenshoty.robot](Docs/media/screenshoty.robot)).
+
 ## Architektura ve zkratce
 
 ```
@@ -165,6 +174,7 @@ Soupis toho, co projekt používá. První sloupec obsahuje identifikátor v zp�
 |---|---|---|---|
 | Claude Code (`claude-code`) | vývoj, nasazení přes `clasp`, údržba dokumentace podle projektového skillu | `.claude/skills/kulturni-radar-workflow/SKILL.md` (kopie v `Docs/kulturni-radar-workflow/`) | |
 | claude-in-chrome (`claude-in-chrome`) | živé ověření produkce v prohlížeči (diagnostika, měření rozložení) | popsáno v `SKILL.md`, sekce 7 | |
+| ImageMagick (`magick`) | zmenšení snímku mapy pro README kvantováním barev; ruční krok, mimo závislosti repa | `Docs/media/screenshoty.robot` (postup v dokumentaci souboru) | 7.1 |
 
 ## Struktura repozitáře
 

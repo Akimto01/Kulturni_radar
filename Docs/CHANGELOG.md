@@ -1,5 +1,10 @@
 # Changelog
 
+## Docs: 3 screenshoty v README (#14) – 29. 11. 2026
+- README, sekce „Co appka umí“, podsekce Ukázky: seznam akcí s filtry, mapa s otevřeným popupem pinu (desktop 1280×900) a kalendář s náhledem akcí dne (mobil 412×900), v `Docs/media/`.
+- Snímky vznikají úlohami Robot Framework `Docs/media/screenshoty.robot` (`*** Tasks ***`, mimo `tests/robot/`, takže se nepočítají do testů, dry runu ani lintu): jen čtení produkce v anonymním režimu, bez přihlášení. Mapa se zmenšuje kvantováním barev (ImageMagick, 932 → 313 kB).
+- Snímky prošlé: bez profilu, jména, PINu, ntfy tématu a e-mailu, jen veřejné akce.
+
 ## Testy: dávka 6 sjednocení s architekturou, teardown zápisového testu notifikací (#34) – 29. 11. 2026
 - Zápisový test notifikací (vygenerování ntfy tématu a uložení) má `[Teardown]` `Vrátit notifikace testovacího profilu po selhání`, který po selhání obnoví stránku a vypne kanál ntfy testovacího profilu, takže pád uprostřed cyklu nezanechá zapnutý kanál s tématem (audit, skupina 7).
 - Ostatní dialogové testy (skupina 8: profil, zaškrtnutí kanálu, neplatný stav) mění jen stav na klientovi a po selhání je zahodí suite-level teardown z dávky 1 reloadem, beze změny kódu.
