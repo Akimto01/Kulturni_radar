@@ -1,5 +1,9 @@
 # Changelog
 
+## CI: pilot spouští lint před shrnutím (#34) – 29. 11. 2026
+- **Proč:** běhy 9 a 13 pilota (#34) spadly až v CI na DEPR05 (`Set Variable` místo `VAR`), pilot lint sám nespouštěl.
+- **`claude-pilot.yml`:** prompt ukládá před shrnutím spustit i `python3 .github/scripts/kontrola-lintu.py` z kořene repa (skript píše reporty jen do dočasného adresáře, `cd` by `--allowedTools` stejně nepustily), hlídat každé pravidlo zvlášť a v RF psát proměnné přes `VAR`. Python, RF a nástroje lintu se instalují už před krokem Claude Code (dřív až v kroku kontrol, lint by v promptu spadl na chybějící robocop). PROVOZ.md, sekce Pilot.
+
 ## CI: AI revize opakuje volání při přetížení API (#92) – 29. 11. 2026
 - **Proč:** první ostrá revize (pilot běh 12, PR #93) dostala od Gemini na bezplatné úrovni HTTP 503; OpenAI odpověděl a ze 3 nálezů byly 2 skutečné vady (opravené v PR #93), Gemini se tak do srovnání nedostal.
 - **`ai-revize.py`:** při HTTP 429, 500, 502, 503 a 504 dva další pokusy po 15 a 45 s (`OPAKOVAT_PRI`, `CEKANI_PRED_POKUSEM_S`); vypršení času a ostatní chyby (401, 404) se neopakují, aby se dva modely vešly do `timeout-minutes: 10` jobu. Stav nese počet pokusů („ok (2. pokus)“, „chyba: HTTP 503 (3 pokusy)“) a zobrazí se v `revize.md`.

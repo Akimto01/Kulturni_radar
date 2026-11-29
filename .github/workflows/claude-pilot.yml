@@ -53,6 +53,19 @@ jobs:
           fi
           gh issue view "$ISSUE" --json title,body -q '"# " + .title + "\n\n" + .body' > "$RUNNER_TEMP/zadani.md"
 
+      # Python a nástroje lintu už před krokem Claude Code: prompt chce kontrola-lintu.py
+      # (běhy 9 a 13 #34 spadly v CI na DEPR05, lint pilot do té doby nespouštěl).
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: tests/robot/requirements.txt
+
+      - name: Nainstalovat RF a nástroje lintu
+        run: |
+          pip install -r tests/robot/requirements.txt
+          pip install -r .github/requirements-lint.txt -c tests/robot/requirements.txt
+
       # Limit kroků --max-turns 80 (od běhu 3, dřív 40). Akce limit kontroluje až po doběhnutí;
       # běh 3 (#34) skončil po 57 krocích jako failure a hotová práce se zahodila.
       # Skutečnou brzdou je timeout-minutes jobu.
@@ -78,8 +91,12 @@ jobs:
               ${{ runner.temp }}, nikdy do repa: všechno nové v repu skončí v PR.
             - Baseline pojistek (.github/scripts/baseline-*.json) neměň. Jediná výjimka:
               snížit metriku, kterou úkol přímo řeší, a to až po všech úpravách testů.
-            - Před zápisem shrnutí spusť python3 .github/scripts/kontrola-architektury-testu.py;
-              když hlásí nárůst, oprav testy, ne baseline.
+            - Před zápisem shrnutí spusť python3 .github/scripts/kontrola-architektury-testu.py
+              a python3 .github/scripts/kontrola-lintu.py (z kořene repa, bez cd: reporty si
+              skript drží v dočasném adresáři, do repa nic nezapíše); když hlásí nárůst,
+              oprav testy, ne baseline. Lint hlídá každé pravidlo zvlášť: nesmí přibýt nález
+              v žádném pravidle, i když celkový počet klesne. V Robot Frameworku piš proměnné
+              přes VAR, ne Set Variable (DEPR05).
             - Na konci zapiš do ${{ runner.temp }}/shrnuti.md krátké shrnutí v češtině:
               co se změnilo, výsledek testů, co je potřeba zkontrolovat.
             - Když zadání není jasné nebo vyžaduje rozhodnutí, nic neměň a do
@@ -96,16 +113,9 @@ jobs:
 
       # Stejné kontroly jako node-tests.yml (po 1. běhu #82: robocop.json v repu, porušení
       # B4 a lint se ukázaly až v CI na PR). Běží v jobu jen pro čtení, výstupy do RUNNER_TEMP.
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.12'
-          cache: 'pip'
-          cache-dependency-path: tests/robot/requirements.txt
-
+      # Python a nástroje nainstaloval krok před Claude Code.
       - name: Kontroly jako v CI (dry run, architektura testů, počty, dokumentace, lint)
         run: |
-          pip install -r tests/robot/requirements.txt
-          pip install -r .github/requirements-lint.txt -c tests/robot/requirements.txt
           robot --dryrun --output NONE --report NONE --log NONE tests/robot/
           python .github/scripts/kontrola-architektury-testu.py
           python .github/scripts/kontrola-poctu-testu.py
