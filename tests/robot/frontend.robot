@@ -73,6 +73,21 @@ ${JS_POPUP_U_OKRAJE}    (mapa) => (async () => {
 ...    const otevreno = mapa.querySelector('.leaflet-popup') !== null;
 ...    mapaLeaflet.closePopup();
 ...    return { posun, otevreno }; })()
+# #96: seznam vodorovných přesahů stránky na mobilu (prázdný = v pořádku). Měří proti
+# clientWidth, ne innerWidth: Chrome v mobilním režimu při přesahu zvětší layout viewport
+# (innerWidth 414 při šířce 390), takže porovnání s innerWidth přesah neukáže. Prvky
+# uvnitř předka s oříznutím (overflow-x jiné než visible) se nehlásí, jejich přesah
+# stránku neroztáhne. Hodnoty RF spojí mezerou, proto bez komentářů // uvnitř.
+${JS_PRESAHY_MOBILU}    (el) => { const doc = el.ownerDocument; const d = doc.documentElement;
+...    const sirka = d.clientWidth; const presahy = [];
+...    if (d.scrollWidth > sirka) presahy.push('scrollWidth ' + d.scrollWidth + ' > clientWidth ' + sirka);
+...    const oriznuto = (p) => { for (let a = p.parentElement; a && a !== doc.body; a = a.parentElement) {
+...    if (getComputedStyle(a).overflowX !== 'visible') return true; } return false; };
+...    for (const p of doc.body.querySelectorAll('*')) { const r = p.getBoundingClientRect();
+...    if (r.width === 0 || r.height === 0 || Math.round(r.right) <= sirka) continue;
+...    if (getComputedStyle(p).visibility === 'hidden' || oriznuto(p)) continue;
+...    presahy.push(p.tagName.toLowerCase() + (p.id ? '#' + p.id : '') + ' ' + Math.round(r.left) + '-' + Math.round(r.right)); }
+...    return presahy.slice(0, 10); }
 
 *** Test Cases ***
 Hlavička zobrazuje název KULTURNÍ RADAR, výběr profilu a tlačítko kontroly
@@ -1220,6 +1235,16 @@ Responzivní pásma: široké (≥1360px) main přesáhne 656px a mapa zůstáv�
     Should Be True    abs(${mapa_y} - ${main_y}) <= 50
     ...    msg=#mapa-panel (y=${mapa_y}) má být VEDLE main (y=${main_y}), ne pod ním
 
+Na mobilu se stránka nedá posunout vodorovně (v3.69)
+    [Tags]    ui    regrese
+    [Documentation]    Defekt #96: #profil-select měl přirozenou šířku podle nejdelší
+    ...    volby (400 px) a na mobilu roztáhl stránku (scrollWidth 414 při šířce 390).
+    ...    Dvě šířky (360 a 412) v mobilním režimu prohlížeče (isMobile, dotyk),
+    ...    protože pouhé zúžení okna rozšíření stránky nenapodobí.
+    [Template]    Ověřit, že stránka nepřesahuje šířku mobilu
+    360    800
+    412    915
+
 *** Keywords ***
 Kliknout na pin ve viditelné části mapy
     [Documentation]    Issue 77: předchozí testy přiblíží mapu na vybraný pin (flyTo), takže
@@ -1548,3 +1573,21 @@ Otevřít radar na mobilním viewportu
     New Page    ${SITE_URL}
     Wait For Elements State    ${FRAME} header h1    visible    timeout=20s
     Wait For Elements State    ${FRAME} .karta >> nth=0    visible    timeout=20s
+
+Ověřit, že stránka nepřesahuje šířku mobilu
+    [Documentation]    Defekt #96: otevře radar ve vlastním mobilním kontextu (isMobile,
+    ...    dotyk, DPR 3, jako telefon) a po načtení karet ověří přes
+    ...    `\${JS_PRESAHY_MOBILU}`, že stránka ani žádný viditelný prvek nepřesahuje
+    ...    `clientWidth`. Kontext se zavře ve FINALLY, takže se vrátí desktopový
+    ...    kontext ze Suite Setup i při pádu.
+    [Arguments]    ${sirka}    ${vyska}
+    New Context    viewport={'width': ${sirka}, 'height': ${vyska}}    isMobile=True    hasTouch=True    deviceScaleFactor=3
+    TRY
+        New Page    ${SITE_URL}
+        Wait For Elements State    ${FRAME} \#profil-select    visible    timeout=20s
+        Wait For Condition    Element Count    ${FRAME} .karta    >    0    timeout=20s
+        ${presahy}=    Evaluate JavaScript    ${FRAME} html    ${JS_PRESAHY_MOBILU}
+        Should Be Empty    ${presahy}    msg=Na šířce ${sirka} px stránka přesahuje: ${presahy}
+    FINALLY
+        Close Context    CURRENT
+    END
