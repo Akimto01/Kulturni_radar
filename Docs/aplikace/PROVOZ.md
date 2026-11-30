@@ -100,11 +100,15 @@ a případná budoucí obnova by měla znovu skončit jeho odstraněním, ne opr
 
 Frontend na `kulturniradar.cz` nasazuje Cloudflare Pages po každém `git push`.
 Konfigurace žije **jen v dashboardu Cloudflare** (projekt Pages → Settings → Builds),
-v repu žádná není (`_redirects`, `_headers` ani `wrangler.toml` pro Pages). Stav k 16. 11. 2026:
+v repu žádná není (`_redirects`, `_headers` ani `wrangler.toml` pro Pages). Stav k 30. 11. 2026:
 
 - **Build command:**
-  `mkdir -p dist && cp apps-script/Index.html dist/index.html && cp apps-script/robots.txt dist/robots.txt && cp apps-script/sitemap.xml dist/sitemap.xml && cp apps-script/favicon.svg dist/favicon.svg && cp apps-script/pwa/* dist/`
+  `mkdir -p dist && cp apps-script/Index.html dist/index.html && cp apps-script/robots.txt dist/robots.txt && cp apps-script/sitemap.xml dist/sitemap.xml && cp apps-script/favicon.svg dist/favicon.svg && cp -r apps-script/pwa/. dist/`
 - **Build output directory:** `dist`
+
+Do 30. 11. 2026 končil příkaz `cp apps-script/pwa/* dist/`: hvězdička nezahrne skryté adresáře
+ani podsložky, takže `.well-known/assetlinks.json` (Android TWA, #80) by se na web nedostal.
+`cp -r apps-script/pwa/. dist/` zkopíruje celý obsah včetně skrytých adresářů.
 
 Na web se tedy dostanou jen vyjmenované soubory a obsah `apps-script/pwa/`; ostatní soubory
 z `apps-script/` (kód backendu, `appsscript.json`) se záměrně nezveřejňují a jejich cesty
@@ -112,6 +116,50 @@ vrátí stránku appky (SPA fallback). **Nový statický soubor pro web** patř�
 `apps-script/pwa/` (zkopíruje se sám), jinak je nutné ho přidat do build příkazu v dashboardu.
 Po pushi ověřit `curl -sI https://kulturniradar.cz/<soubor>`: správný content-type, ne `text/html`.
 Soubory v `apps-script/pwa/` clasp do Apps Scriptu nenahrává (nejsou to typy, které Apps Script zná).
+
+## Android (TWA)
+
+Balíček `cz.kulturniradar.app` je Trusted Web Activity: otevře `kulturniradar.cz` na celou
+obrazovku bez lišty prohlížeče (issue #80). Generuje ho Bubblewrap 1.28.0 z
+`android/twa-manifest.json`. V repu je jen tento manifest a `android/.gitignore`, Gradle
+projekt a buildy se generují znovu.
+
+**Sestavení** (ve složce `android/`):
+
+1. `bubblewrap update --skipVersionUpgrade`: z `twa-manifest.json` vygeneruje Gradle
+   projekt. Přepínač nechá verzi beze změny; bez něj Bubblewrap zvedne `appVersionCode`,
+   což je potřeba u každé nové verze nahrané do Google Play.
+2. `bubblewrap build`: vznikne `app-release-signed.apk` (instalace přímo na telefon) a
+   `app-release-bundle.aab` (Google Play). Build se ptá na hesla ke klíči.
+
+**Podpisový (upload) klíč:** `%USERPROFILE%\.kulturni-radar\upload.keystore`, alias `upload`
+(cesta je v `signingKey` v `twa-manifest.json`), mimo repo. Hesla jsou ve správci hesel, nikdy
+v repu ani v chatu. Klíč byl vytvořen `keytool`em, `bubblewrap build` ho sám nevytvoří.
+SHA-256 otisk certifikátu upload klíče:
+`7E:48:A6:0C:86:BB:4B:20:EF:87:0A:D3:F9:14:5F:DB:9D:02:E7:EF:FE:53:7D:D5:15:A4:50:69:0F:0F:DC:C9`
+(ověření bez hesla: `keytool -printcert -jarfile app-release-signed.apk`).
+
+**Digital Asset Links:** `apps-script/pwa/.well-known/assetlinks.json` (relace
+`delegate_permission/common.handle_all_urls`, balíček `cz.kulturniradar.app`). Na web ho dostane
+build příkaz Pages (`cp -r apps-script/pwa/. dist/`, viz výše). Pole `sha256_cert_fingerprints`
+dnes obsahuje otisk upload klíče. Po zapnutí Play App Signing se do pole přidá i otisk klíče
+z Google Play (Play Console, Integrita aplikace); aplikace z Play je podepsaná tímto klíčem.
+Když otisk podpisu nesedí s `assetlinks.json`, appka se otevře s lištou adresy (Custom Tab)
+místo celé obrazovky. Ověření po nasazení:
+`curl -sI https://kulturniradar.cz/.well-known/assetlinks.json` (content-type `application/json`,
+ne `text/html` ze SPA fallbacku) a
+`https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://kulturniradar.cz&relation=delegate_permission/common.handle_all_urls`.
+
+**Úskalí (30. 11. 2026):**
+
+- Bubblewrap na Windows stahuje 32bitový JDK a Gradle na něm padá na nedostatek paměti
+  (`hs_err_pid*.log`). Proto `jdkPath` v `%USERPROFILE%\.bubblewrap\config.json` ukazuje na
+  junction `jdk17-x64` na 64bitový Temurin 17: cesta musí být bez mezer, Bubblewrap ji
+  necituje.
+- `minSdkVersion` 24 kvůli `androidbrowserhelper` 2.8.0.
+- `enableNotifications` je `false`, appka web push nepoužívá (notifikace jdou přes ntfy).
+- Při chybě podepisování Bubblewrap vypíše celý příkaz včetně hesel: výstup buildu nikam
+  nekopírovat ani nevkládat do issue nebo chatu.
 
 ## Pilot Claude Code GitHub Action
 

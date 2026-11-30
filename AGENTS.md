@@ -13,6 +13,7 @@ Kulturní radar je rodinná appka, která pomocí AI s webovým vyhledáváním 
 | `apps-script/` | backend `kulturni_radar.gs` a frontend `Index.html` (každý má vlastní číslo verze) |
 | `tests/` | Node testy a harness, `tests/robot/` E2E a API testy v Robot Frameworku, `tests/mutace/` mutační testy |
 | `cloudflare-worker/` | Worker pro e-mailové tipy a jeho testy |
+| `android/` | Android TWA: jen `twa-manifest.json` pro Bubblewrap, Gradle projekt a buildy se generují (PROVOZ.md, Android) |
 | `api-tests/` | cvičné API testy (SoapUI, Bruno, JMeter) |
 | `Docs/` | dokumentace, CHANGELOG, BACKLOG |
 | `.github/workflows/`, `.github/scripts/` | CI a kontrolní skripty |

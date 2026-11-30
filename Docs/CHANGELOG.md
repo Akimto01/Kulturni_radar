@@ -1,5 +1,11 @@
 # Changelog
 
+## Android TWA: konfigurace balíčku a Digital Asset Links (#80, body 3 a 4) – 30. 11. 2026
+- **`android/`:** v repu jen `twa-manifest.json` (Bubblewrap 1.28.0, balíček `cz.kulturniradar.app`, `minSdkVersion` 24, `enableNotifications` false) a `android/.gitignore`, který ignoruje vše ostatní (Gradle projekt, buildy `*.apk`, `*.aab`, `*.idsig`, `build/`, `.gradle/`, `hs_err_pid*.log`); projekt jde znovu vygenerovat přes `bubblewrap update`. Podpisový klíč a hesla mimo repo.
+- **Digital Asset Links:** `apps-script/pwa/.well-known/assetlinks.json` s relací `delegate_permission/common.handle_all_urls` a otiskem upload klíče; otisk z Play App Signing přibude po nahrání do Google Play.
+- **Cloudflare Pages:** build příkaz v dashboardu kopíruje `cp -r apps-script/pwa/. dist/` místo `cp apps-script/pwa/* dist/`, aby se na web dostal i skrytý adresář `.well-known`.
+- Beze změny aplikace (backend ani `Index.html` bez bumpu verze). Docs: PROVOZ.md (nová sekce Android (TWA), build příkaz Pages), README (Bubblewrap v Nástrojích a technologiích), AGENTS.md (struktura repa).
+
 ## Testy: dávka 10 auditu souladu (#34), revize tagu krehky podle dat z běhů – 30. 11. 2026
 - **Tag `krehky` odebrán všem 12 testům** (4 zápisové ★/✓/🏛, mobilní kalendář a mapa, vykreslení mapy, seznam míst a klik na řádek, sticky hlavička, dvě responzivní pásma). Rozhodnutí podle 6 běhů `rf-tests.yml` (plánovaný 46337998389 a ruční 46293539068, 46294320047, 46298058524, 46312412248, 46315697773): každý test 6/6 PASS, 0 WARN, 0 opakování (žádný rerun ani rebot, `Wait Until Keyword Succeeds` vždy napoprvé). „Příčina nestability:“ se nikam nepíše, pojistka `krehky_bez_pricin` 12 → 0.
 - **Rozdíl proti auditu z 28. 10.:** u zápisových testů byla vnější příčina doložená (#17, #21, #22), zmírnilo ji `CEKANI_ZAPIS` 30 s v CI a dávka 5. Výhrada: vzorek 6 běhů z jednoho dne; při návratu pádu se tag vrací podle C3 i s doloženou příčinou. Tabulka stability v AUDIT-SOULADU-TESTU.md.

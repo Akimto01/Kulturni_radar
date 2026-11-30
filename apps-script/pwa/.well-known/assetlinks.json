@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "cz.kulturniradar.app",
+      "sha256_cert_fingerprints": [
+        "7E:48:A6:0C:86:BB:4B:20:EF:87:0A:D3:F9:14:5F:DB:9D:02:E7:EF:FE:53:7D:D5:15:A4:50:69:0F:0F:DC:C9"
+      ]
+    }
+  }
+]

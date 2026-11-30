@@ -1,0 +1,9 @@
+# Android TWA (#80): v repu je jen twa-manifest.json, zbytek je Gradle projekt
+# vygenerovaný Bubblewrapem (bubblewrap update ho z manifestu vytvoří znovu).
+# Ignoruje se tedy vše: buildy (*.apk, *.aab, *.idsig), build/, .gradle/,
+# hs_err_pid*.log, app/, gradle/, gradlew*, *.gradle, store_icon.png,
+# manifest-checksum.txt. Podpisový klíč a hesla v repu nikdy nejsou
+# (popis v Docs/aplikace/PROVOZ.md, sekce Android (TWA)).
+*
+!.gitignore
+!twa-manifest.json

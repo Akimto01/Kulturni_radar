@@ -126,6 +126,7 @@ Soupis toho, co projekt používá. První sloupec obsahuje identifikátor v zp�
 | `wrangler` | nasazení a vývoj Workeru | `cloudflare-worker/package.json` (devDependencies) | ^4.0.0 |
 | `postal-mime` | čtení příchozího e-mailu ve Workeru | `cloudflare-worker/package.json` (dependencies) | ^4.0.8 |
 | `clasp` | nasazení backendu do Apps Scriptu (`clasp push`, `clasp deploy -i`) | `.clasp.json` | |
+| Bubblewrap (`bubblewrap`) | balíček pro Android (Trusted Web Activity) z webu kulturniradar.cz | `android/twa-manifest.json`, `apps-script/pwa/.well-known/assetlinks.json` | 1.28.0 |
 
 ### Externí služby a API
 
