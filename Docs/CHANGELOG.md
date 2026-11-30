@@ -1,5 +1,10 @@
 # Changelog
 
+## Index.html v3.69: výběr města nepřesáhne šířku mobilu (defekt #96) – 30. 11. 2026
+- **Index.html v3.69** (frontend, backend beze změny): `#profil-select` má `max-width: 100%`. Přirozená šířka podle nejdelší volby (~400 px, „Hradec Králové · Královéhradecký kraj (nikdy neprohledáno)“) roztáhla na telefonech užších než 414 px stránku, ta šla posunout vodorovně (TWA i Chrome) a plovoucí tlačítko `#fab` bylo uříznuté.
+- **Regresní RF test** „Na mobilu se stránka nedá posunout vodorovně (v3.69)“ (`ui`, `regrese`): šířky 360 a 412 px ve vlastním kontextu s `isMobile`, dotykem a DPR 3. `${JS_PRESAHY_MOBILU}` hlásí `scrollWidth` větší než `clientWidth` a viditelné prvky za pravým okrajem. Měří proti `clientWidth`, protože Chrome v mobilním režimu layout viewport zvětší (`innerWidth` 414). Proti produkci v3.68 spadl s `select#profil-select 14-414` na obou šířkách, proti náhledu větve prošel spolu s mobilním kalendářem a mapou. Frontend RF 53 → 54.
+- Pojistka architektury beze změny (`nth_selektory` 46), lint na baseline. Docs: README (počty testů), TESTY.md a POKRYTI.md (R8).
+
 ## Android TWA: konfigurace balíčku a Digital Asset Links (#80, body 3 a 4) – 30. 11. 2026
 - **`android/`:** v repu jen `twa-manifest.json` (Bubblewrap 1.28.0, balíček `cz.kulturniradar.app`, `minSdkVersion` 24, `enableNotifications` false) a `android/.gitignore`, který ignoruje vše ostatní (Gradle projekt, buildy `*.apk`, `*.aab`, `*.idsig`, `build/`, `.gradle/`, `hs_err_pid*.log`); projekt jde znovu vygenerovat přes `bubblewrap update`. Podpisový klíč a hesla mimo repo.
 - **Digital Asset Links:** `apps-script/pwa/.well-known/assetlinks.json` s relací `delegate_permission/common.handle_all_urls` a otiskem upload klíče; otisk z Play App Signing přibude po nahrání do Google Play.

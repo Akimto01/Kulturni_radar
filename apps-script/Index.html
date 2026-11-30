@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Kulturní radar Index.html v3.68 – #status nese data-stav a karta data-podkat (testy nezávislé na textu a datech) -->
+<!-- Kulturní radar Index.html v3.69 – výběr města nepřesáhne šířku mobilu (defekt #96) -->
 <html lang="cs">
 <head>
 <meta charset="utf-8">
@@ -108,6 +108,9 @@
     background: var(--paper);
     color: var(--ink);
     cursor: pointer;
+    /* v3.69 (#96): přirozená šířka podle nejdelší volby (~400 px) roztáhla stránku
+       na mobilu (vodorovný posun), flex položka se bez stropu nezmenší */
+    max-width: 100%;
   }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; }
 
