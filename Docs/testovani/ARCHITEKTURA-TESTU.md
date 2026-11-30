@@ -198,7 +198,7 @@ tagům (mapa, kalendář, filtry, zápisy), s vlastním setupem každé suity.
 | Pojmenování testů | česká věta popisující chování a očekávaný výsledek, u regresí verze s chybou: „Přepnutí na město s diakritikou načte jeho akce (regrese v3.65)“ |
 | Selektory | jen strukturální `data-*` atributy a ID, nikdy pozice nebo text, který se mění s daty; chybí-li atribut, přidá se do appky (AUDIT-SELEKTORU.md) |
 | Vrstva klíčových slov | kroky opakované aspoň ve dvou testech nebo kroky s vlastní logikou čekání se vytahují do klíčového slova |
-| Flaky testy | postup v C3; tag `krehky` nově jen po prokázání vnější příčiny (dnešních 12 označených testů čeká na revizi, viz Známé mezery) |
+| Flaky testy | postup v C3; tag `krehky` jen po prokázání vnější příčiny (od 30. 11. 2026 ho nenese žádný test, dávka 10 #34) |
 | Ownership | jediný vlastník (Vojta); AI agent píše a opravuje testy podle pravidel tohoto dokumentu a skillu, vlastník schvaluje diff |
 | Test management | GitHub Issues a board, defekty formulářem a v pohledu Defekty (DEFEKTY.md); tagy RF (`smoke`, `api`, `ui`, `zapis`, `regrese`, `mapa`, `filtr`, `kalendar`, `notifikace`, `kontakt`, `krehky`, od 19. 11. 2026 `verze`) slouží k výběru sad |
 | Tajné hodnoty | nikdy v kódu, issue ani logu; ověřuje se počítáním výskytů, nikdy vypsáním hodnoty |
@@ -288,11 +288,15 @@ zavedené nejsou.
   testu) a appka sama od v3.63 při HTTP 404 jednou zopakuje čtení nebo
   idempotentní zápis (filtry, nastavení notifikací), nikdy přepínače, přihlášení
   ani placené akce (vlastnost produktu, ne testu).
-- **Tag `krehky`** dnes nese 12 testů, označených historicky za náchylnost na
-  časování (zápisy, mapa, kalendář, sticky hlavička, responzivní pásma). U mapy
-  a kalendáře se příčina později ukázala jako chyba v appce (v3.55). Pravidlo
-  platné od teď: tag jen po prokázání vnější příčiny, kterou nejde rozumně
-  odstranit (zátěž Apps Scriptu); stávajících 12 testů projde revizí.
+- **Tag `krehky`** jen po prokázání vnější příčiny, kterou nejde rozumně
+  odstranit (zátěž Apps Scriptu), a s řádkem „Příčina nestability: …“
+  v `[Documentation]` (hlídá pojistka, `krehky_bez_pricin`). Historicky ho neslo
+  12 testů (zápisy, mapa, kalendář, sticky hlavička, responzivní pásma); u mapy
+  a kalendáře se příčina ukázala jako chyba v appce (v3.55). Revize podle dat
+  z 6 běhů `rf-tests.yml` (29. a 30. 11. 2026, dávka 10 #34) tag odebrala všem
+  12, žádný neměl pád, SKIP, WARN ani opakování; tabulka stability je
+  v [AUDIT-SOULADU-TESTU.md](../audity/AUDIT-SOULADU-TESTU.md#tag-krehky-c3).
+  Při návratu pádu se tag vrací podle tohoto pravidla i s doloženou příčinou.
 
 **Navrženo (karanténa):** test, který padá ve dvou ze čtyř týdenních běhů
 s prokázanou vnější příčinou, dostane tag `karantena` a v týdenní regresi poběží
@@ -446,7 +450,6 @@ skript na serveru už proběhl, proto se opakují jen čtení a idempotentní z�
 | Lint zavedený (Robocop, ruff) drží jen baseline: Robocop 100 nálezů (k 29. 11. 2026, po dávce 9 #34), ruff 0 (k 13. 11. 2026, ruff po úklidu E741, B904, B034 a B905) se nesnižuje samo; chybí ESLint pro `.gs` a kontrola typů | snižovat baseline po dávkách (nejčetnější: dlouhé testy LEN04, DEPR05, LEN06), ESLint pro `.gs` až bude potřeba |
 | Lokalizační mezery (A4) | řazení podle češtiny, přechod letního času, stálá místa s diakritikou |
 | Počty testů se v dokumentech rozcházely | jediný zdroj je tabulka „Testy v číslech“ v README; od 29. 10. 2026 ji hlídá CI skriptem `.github/scripts/kontrola-poctu-testu.py` (issue #45) |
-| Tag `krehky` u 12 testů z doby před pravidlem | revize: ponechat jen u prokázané vnější příčiny |
 | Karanténa flaky testů není v kódu | zavést podle C3 při prvním opakovaném vnějším pádu |
 | Jedna velká E2E suita | rozdělit podle oblastí po dalším růstu (B1) |
 | Opakované scénáře s různými vstupy jsou psané jako samostatné testy | data-driven testy (`Test Template`): toggle ★/✓/🏛, neplatné PINy, responzivní pásma |
@@ -478,3 +481,4 @@ skript na serveru už proběhl, proto se opakují jen čtení a idempotentní z�
 | 18. 11. 2026 | C1 beze změny: nový workflow `claude-pilot.yml` (pilot Claude Code GitHub Action) není testovací sada, jen implementuje issue do draft PR; popis v [PROVOZ.md](../aplikace/PROVOZ.md#pilot-claude-code-github-action) |
 | 20. 11. 2026 | Kontrola úniku tajných hodnot je jeden sdílený skript `.github/scripts/kontrola-uniku.sh` (#46), volaný z `rf-tests.yml` i `publikovat-report.yml`; dřív dvě kopie, které se musely udržovat shodné. Samotest (`--test`, negativní zkoušky na vymyšlených reportech) běží v `node-tests.yml` |
 | 20. 11. 2026 | C1: týdenní `rf-tests.yml` pouští navíc smoke frontendu přes Apps Script iframe (`RF_FRAME`, `RADAR_SITE_URL` = `/exec`, `--include smoke --exclude krehky`, 4 testy, report `vysledky/frontend-iframe` jen v artefaktu); riziko R5 je pokryté v CI (#42) |
+| 30. 11. 2026 | C3: revize tagu `krehky` podle 6 běhů (dávka 10 #34), tag odebrán všem 12 testům, pojistka `krehky_bez_pricin` 12 → 0; iframe smoke vybírá `--include smoke --exclude mapaORkalendar` (stejné 4 testy) |

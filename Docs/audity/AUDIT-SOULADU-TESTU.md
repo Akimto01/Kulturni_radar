@@ -73,6 +73,54 @@ Pravidlo: tag jen po prokázání vnější příčiny, kterou nejde rozumně od
 | Sticky hlavička (1086) | Preventivní (BACKLOG: pixelové testy jsou „nejkřehčí kategorie“), tolerance 1 px a `Sleep 200 ms`. Žádný pád. | odebrat |
 | Responzivní střední (1106), široké (1127) | Preventivní, přesně 656 px, závisí na viewportu. Žádný pád. | odebrat |
 
+### Revize podle dat z běhů (dávka 10, 30. 11. 2026)
+
+Tabulka výše vznikla čtením kódu. Dávka 10 rozhodla podle výsledků 6 běhů
+`rf-tests.yml` (artefakty `rf-reporty`, `frontend/output.xml`): všech 12 testů prošlo
+6× ze 6, bez SKIP, bez WARN v logu (0 zpráv WARN nebo ERROR ve všech 18 souborech
+output.xml běhů) a bez opakování. Všechny běhy byly první pokus, workflow nemá
+`--rerunfailed` ani rebot merge a `Wait Until Keyword Succeeds` u zápisových testů
+prošel vždy napoprvé. Tag proto přišel ze všech 12 testů; „Příčina nestability:“
+se nikam nepíše.
+
+| Běh | Událost | Commit | Výsledek 12 testů s `krehky` |
+|---|---|---|---|
+| 46337998389 | plánovaný (cron 29. 11., start 30. 11. 01:58 UTC) | 183949f (main) | 12/12 PASS, 0 WARN, 0 opakování |
+| 46293539068 | ruční 29. 11. | 49b7d3a (větev pilotu) | 12/12 PASS, 0 WARN, 0 opakování |
+| 46294320047 | ruční 29. 11. | 49b7d3a (větev pilotu) | 12/12 PASS, 0 WARN, 0 opakování |
+| 46298058524 | ruční 29. 11. | 01d9860 (větev pilotu) | 12/12 PASS, 0 WARN, 0 opakování |
+| 46312412248 | ruční 29. 11. | 4c3d0b8 (main, Index.html v3.68) | 12/12 PASS, 0 WARN, 0 opakování |
+| 46315697773 | ruční 29. 11. | a118cf6 (větev pilotu) | 12/12 PASS, 0 WARN, 0 opakování |
+
+| Test | Výsledek v 6 bězích | Rozhodnutí |
+|---|---|---|
+| Označení ★ se skutečně promítne do filtru „★ Oblíbené“ | 6/6 PASS | odebrat |
+| ★ Oblíbené: lze označit i odznačit | 6/6 PASS | odebrat |
+| ✓ Navštívené: lze označit i odznačit | 6/6 PASS | odebrat |
+| 🏛 Oblíbené místo: lze označit i odznačit | 6/6 PASS | odebrat |
+| Kalendář lze otevřít a zavřít přes #kalendar-toggle (mobil) | 6/6 PASS | odebrat |
+| Mapa lze otevřít a zavřít přes #mapa-toggle (mobil) | 6/6 PASS | odebrat |
+| Mapa se vykreslí (Leaflet) | 6/6 PASS | odebrat |
+| Seznam míst pod mapou obsahuje řádky… | 6/6 PASS | odebrat |
+| Klik na řádek v seznamu míst vybere pin na mapě | 6/6 PASS | odebrat |
+| Header a #controls-oznaceni zůstávají viditelné po scrollu (sticky) | 6/6 PASS | odebrat |
+| Responzivní pásma: střední (900–1359px) | 6/6 PASS | odebrat |
+| Responzivní pásma: široké (≥1360px) | 6/6 PASS | odebrat |
+
+**Rozdíl proti tabulce výše:** u 4 zápisových testů byla vnější příčina doložená (pomalý
+zápis do Apps Scriptu v #17, #21, #22). Zmírnilo ji delší čekání `CEKANI_ZAPIS` 30 s v CI
+(28. 10. 2026) a dávka 5 (teardown, klíčová slova na `data-id`); data z běhů ji už
+neukazují. Mapa na mobilu, plánovaná „do ověření“, v datech také nekolísá.
+
+**Výhrada:** vzorek je 6 běhů z jednoho dne a stejný produkční backend; pády zápisů
+se historicky ukazovaly při kumulativní zátěži. Při návratu pádu se tag vrací podle
+C3 i s doloženou příčinou (řádek „Příčina nestability:“ v `[Documentation]`).
+
+**Iframe smoke:** krok „Frontend smoke přes Apps Script iframe“ vybíral testy přes
+`--exclude krehky`. Nově `--include smoke --exclude mapaORkalendar`; dry run vybere
+stejné 4 testy jako běh 46337998389. Rozšíření o mobilní kalendář a mapu je položka
+v BACKLOGu.
+
 Testy s doloženými pády, které `krehky` nemají: chip testy (`0 != N`, 6 pádů v #6 až #15),
 Chip typu stálého místa, Kalendář hover (#15) a Notifikace ntfy téma (#22). Příčina je
 ve stavu sdíleném mezi testy, v appce nebo v testu, ne vnější, takže tag správně nemají.
@@ -97,7 +145,7 @@ Pořadí podle dopadu: nejdřív dávka 1 (zastaví kaskádové pády), pak 2, 3
 | 7 | API třídy vstupů: datumy přes víc profilů, obsah místo echa | api 55, 82, 90, 71 | 1 až 1,5 h | hotovo 29. 11. 2026 (ověřeno živým během rf-tests.yml 46298058524) |
 | 8 | B5.5 a textové selektory: místa u diakritiky, `data-kat`, `data-stav` (Index.html) | 59, 345, 391, 406 | 1,5 h | hotovo 29. 11. 2026 (ověřeno živým během rf-tests.yml 46312412248 po nasazení Index.html v3.68) |
 | 9 | Názvy a existenční aserce | 21, 297, 340, 464, 582 | 1 h | hotovo 29. 11. 2026 (ověřeno živým během rf-tests.yml 46315697773) |
-| 10 | Revize tagu `krehky`: odebrat u sedmi testů, u ponechaných doplnit „Příčina nestability:“ | 825, 939, 948, 991, 1086, 1106, 1127 | 30 min | čeká |
+| 10 | Revize tagu `krehky`: odebrat u sedmi testů, u ponechaných doplnit „Příčina nestability:“ | 825, 939, 948, 991, 1086, 1106, 1127 | 30 min | hotovo 30. 11. 2026: podle dat ze 6 běhů tag odebrán všem 12 testům (viz [Revize podle dat z běhů](#revize-podle-dat-z-běhů-dávka-10-30-11-2026)) |
 
 Celkem zhruba 11 až 13 h, v issue vedeno jako 12 h.
 
@@ -144,12 +192,12 @@ a **selže, jen když některý počet vzroste**. Při poklesu vypíše výzvu k
 |---|---|---|---|
 | `warn_v_testech` | B5.6 | `Log … level=WARN` v těle testu | 0 (od 20. 11. 2026, dřív 11) |
 | `testy_bez_teardownu` | B5.4 | test s `New Page`, `New Context`, `Select Options By`, `Otevřít radar na mobilním viewportu` nebo tagem `zapis` bez `[Teardown]` (suite-level Test Teardown pokrývá všechny) | 0 (od 19. 11. 2026, dřív 9) |
-| `text_selektory` | B4 | argument s `text=` ve volání klíčového slova | 11 |
-| `nth_selektory` | B4 | výskyty `nth=` ve volání klíčového slova | 49 (od 29. 11. 2026, dřív 60) |
+| `text_selektory` | B4 | argument s `text=` ve volání klíčového slova | 0 (od 29. 11. 2026, dřív 11) |
+| `nth_selektory` | B4 | výskyty `nth=` ve volání klíčového slova | 46 (od 29. 11. 2026, dřív 49) |
 | `aserce_v_resources` | B5.2 | `Should*` a `Get Text` v `resources.robot` | 0 |
 | `sleep_bez_povoleni` | B5.3 | `Sleep` bez komentáře `# povoleno:` na řádku | 3 (od 20. 11. 2026, dřív 11) |
 | `regrese_bez_verze` | B4 | test s tagem `regrese` bez `vX.YY` v názvu | 6 |
-| `krehky_bez_pricin` | C3 | test s tagem `krehky` bez řádku „Příčina nestability:“ v `[Documentation]` | 12 |
+| `krehky_bez_pricin` | C3 | test s tagem `krehky` bez řádku „Příčina nestability:“ v `[Documentation]` | 0 (od 30. 11. 2026, dřív 12) |
 
 Postup při práci:
 
@@ -182,11 +230,12 @@ Tyhle věci automatika neodhalí a při psaní i revizi testu se kontrolují ru�
 ## Navazující práce
 
 Sledováno v issue „Sjednocení testů s architekturou (AUDIT-SOULADU-TESTU.md)“ s kontrolním
-seznamem deseti dávek. Související položka v BACKLOGu: revize tagu `krehky`
-(dávka 10), nestabilní chip testy (dávka 4).
+seznamem deseti dávek. Související položky v BACKLOGu: revize tagu `krehky`
+(dávka 10, hotovo 30. 11. 2026), nestabilní chip testy (dávka 4).
 
 ## Historie dokumentu
 
 | Datum | Změna |
 |---|---|
 | 28. 10. 2026 | První verze: audit 61 testů, tabulka 20 porušení, plán 10 dávek, pojistka v CI |
+| 30. 11. 2026 | Dávka 10: revize tagu `krehky` podle 6 běhů, tabulka stability, `krehky_bez_pricin` 12 → 0 |

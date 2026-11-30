@@ -329,8 +329,8 @@ Tag `krehky` se testu dává až po prokázání vnější příčiny, kterou ne
 rozumně odstranit (typicky zátěž platformy nebo externí zdroj). Je-li příčina
 v aplikaci nebo v testu, opravuje se ona, ne tag. Pravidla, postup a seznam
 označených testů jsou v [ARCHITEKTURA-TESTU.md](ARCHITEKTURA-TESTU.md),
-kapitola C3 (revize dnešních 12 označených testů je dávka 10 v
-[AUDIT-SOULADU-TESTU.md](../audity/AUDIT-SOULADU-TESTU.md)). Obecný diagnostický postup
+kapitola C3 (od 30. 11. 2026 tag nenese žádný test, revize podle dat z běhů
+je dávka 10 v [AUDIT-SOULADU-TESTU.md](../audity/AUDIT-SOULADU-TESTU.md)). Obecný diagnostický postup
 je ve skillu `kulturni-radar-workflow`.
 
 Dva doložené případy:

@@ -140,7 +140,7 @@ každého testu):
 |---|---|
 | `smoke` | pár nejrychlejších/nejdůležitějších testů – rychlá kontrola „appka žije“ po nasazení |
 | `zapis` | skutečně zapisuje do produkčních dat (notifikace, ★/✓/🏛 toggle, kontaktní formulář) |
-| `krehky` | náchylné na vnější nestabilitu; pravidlo (tag jen po prokázané vnější příčině) a seznam testů jsou v `Docs/testovani/ARCHITEKTURA-TESTU.md`, kapitola C3 (dnešních 12 testů čeká na revizi, dávka 10 issue #34) |
+| `krehky` | náchylné na vnější nestabilitu; pravidlo (tag jen po prokázané vnější příčině) a seznam testů jsou v `Docs/testovani/ARCHITEKTURA-TESTU.md`, kapitola C3 (od 30. 11. 2026 ho nenese žádný test, revize podle dat z běhů v dávce 10 issue #34) |
 | `mapa` | vše kolem Leaflet mapy a pinů (frontend i `lat`/`lng` schema v API) |
 | `kalendar` | vše kolem kalendářního widgetu |
 | `filtr` | čistě klientské chip/kategorie filtry, bez zápisu |

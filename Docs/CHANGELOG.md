@@ -1,5 +1,12 @@
 # Changelog
 
+## Testy: dávka 10 auditu souladu (#34), revize tagu krehky podle dat z běhů – 30. 11. 2026
+- **Tag `krehky` odebrán všem 12 testům** (4 zápisové ★/✓/🏛, mobilní kalendář a mapa, vykreslení mapy, seznam míst a klik na řádek, sticky hlavička, dvě responzivní pásma). Rozhodnutí podle 6 běhů `rf-tests.yml` (plánovaný 46337998389 a ruční 46293539068, 46294320047, 46298058524, 46312412248, 46315697773): každý test 6/6 PASS, 0 WARN, 0 opakování (žádný rerun ani rebot, `Wait Until Keyword Succeeds` vždy napoprvé). „Příčina nestability:“ se nikam nepíše, pojistka `krehky_bez_pricin` 12 → 0.
+- **Rozdíl proti auditu z 28. 10.:** u zápisových testů byla vnější příčina doložená (#17, #21, #22), zmírnilo ji `CEKANI_ZAPIS` 30 s v CI a dávka 5. Výhrada: vzorek 6 běhů z jednoho dne; při návratu pádu se tag vrací podle C3 i s doloženou příčinou. Tabulka stability v AUDIT-SOULADU-TESTU.md.
+- **`rf-tests.yml`:** iframe smoke vybírá `--include smoke --exclude mapaORkalendar` místo `--exclude krehky`, dry run potvrdil stejné 4 testy. Rozšíření o mobilní kalendář a mapu (R5) je nová položka v BACKLOGu.
+- **Oprava tabulky pojistky v auditu:** `text_selektory` 0 (dřív 11) a `nth_selektory` 46 (dřív 49), obojí snížené v dávce 8 a v tabulce nezapsané; historický odstavec o 121 porušeních beze změny.
+- Beze změny aplikace a počtů testů. Docs: AUDIT-SOULADU-TESTU (dávka 10), ARCHITEKTURA-TESTU (C3, tabulka nástrojů, Známé mezery), TESTY 4.8, POKRYTI (R5), SKILL.md (obě kopie), BACKLOG (bod 14 Doporučeného pořadí přeškrtnut, všech 10 dávek #34 hotových).
+
 ## Testy: dávka 9 auditu souladu (#34), názvy a existenční aserce – 29. 11. 2026
 - Pět frontend testů (Hlavička, Přepínač profilů, Chipy kategorií, Sekce stálých míst, Karty mají ikony) má název s očekávaným výsledkem a silnější aserce: volby přepínače a chipy kategorií se porovnávají s `?api=meta`, hlavička čeká na viditelnost prvků, test ikon čeká na kartu a kontroluje všechny karty. Nové klíčové slovo `Načíst meta z API`.
 - **Podle AI revize (#92):** test ikon navíc vyžaduje, aby počet ikon ★ i ✓ byl přesně roven počtu karet, takže neprojde ani karta s ikonou dvakrát.

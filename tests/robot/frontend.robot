@@ -712,7 +712,7 @@ Chip Neověřeno filtruje bez zápisu do tabulky
     Ověřit filtr chipu a návrat    \#chip-neoverene    ${vsech}
 
 Označení ★ se skutečně promítne do filtru „★ Oblíbené" (integrace, ne jen zápis)
-    [Tags]    zapis    krehky
+    [Tags]    zapis
     [Documentation]    Rozdíl oproti „★ Oblíbené: lze označit i odznačit": tam
     ...    jsme ověřovali jen že SE ZAPÍŠE (ikona + reload). Tady ověřujeme, že
     ...    dvě samostatně postavené funkce (toggle a chip-filtr) spolu SKUTEČNĚ
@@ -751,7 +751,7 @@ Označení ★ se skutečně promítne do filtru „★ Oblíbené" (integrace, 
     ...    msg=Po návratu na „Vše" a druhém přepnutí se nepodržel původní stav
 
 ★ Oblíbené: lze označit i odznačit (obojí ověřeno reloadem)
-    [Tags]    zapis    krehky
+    [Tags]    zapis
     [Documentation]    Plný cyklus pro ikonu ★/☆ – viz sdílený keyword níže.
     ...                Teardown čte zapamatovanou kartu přes Get Variable Value
     ...                s bezpečnou výchozí hodnotou – kdyby test spadl hned na prvním
@@ -765,7 +765,7 @@ Označení ★ se skutečně promítne do filtru „★ Oblíbené" (integrace, 
     Ověřit plný cyklus označení (přidat i odebrat) s reloadem    ${ID_KARTY}    hvezda
 
 ✓ Navštívené: lze označit i odznačit (obojí ověřeno reloadem)
-    [Tags]    zapis    krehky
+    [Tags]    zapis
     [Documentation]    Stejný scénář jako u hvězdičky, jen pro ikonu ✓/○ (typ 'navstiveno').
     ...                Nezávislý sloupec v OZNAČENÍ – ověřuje, že apiToggle funguje
     ...                stejně spolehlivě pro oba typy, ne jen pro ten testovaný dřív.
@@ -776,7 +776,7 @@ Označení ★ se skutečně promítne do filtru „★ Oblíbené" (integrace, 
     Ověřit plný cyklus označení (přidat i odebrat) s reloadem    ${ID_KARTY}    fajfka
 
 🏛 Oblíbené místo: lze označit i odznačit (obojí ověřeno reloadem)
-    [Tags]    zapis    krehky
+    [Tags]    zapis
     [Documentation]    I (v3.26–v3.49): stejný scénář jako u hvězdičky/fajfky, jen pro
     ...                ikonu 🏛 (typ 'misto') – apiToggleMisto klíčuje podle misto+obec
     ...                místo ID akce, ale sdílený keyword „Ověřit plný cyklus..." to
@@ -904,7 +904,7 @@ Stránka se načte bez JS chyby v konzoli
     ...    msg=Konzole obsahuje console.error() zprávy: ${console_chyby}
 
 Kalendář lze otevřít a zavřít přes #kalendar-toggle (mobil)
-    [Tags]    smoke    kalendar    krehky
+    [Tags]    smoke    kalendar
     [Documentation]    M) #kalendar-panel je na mobilu (<900px) skládací,
     ...    výchozí zavřeno – #kalendar-toggle v hlavičce ho otevírá/zavírá
     ...    (v3.33). Na desktopu (Suite Setup, viewport 1280×900) je
@@ -997,7 +997,7 @@ Kalendář: hover na den s akcí zobrazí tooltip s názvy akcí, mouseout ho sc
     Wait For Elements State    ${FRAME} \#kalendar-tooltip.zobrazeno    hidden    timeout=3s
 
 Mapa lze otevřít a zavřít přes #mapa-toggle (mobil)
-    [Tags]    smoke    mapa    krehky
+    [Tags]    smoke    mapa
     [Documentation]    M) Stejný sbalitelný vzor jako kalendář (v3.40,
     ...    test výš), nezávislý na kalendáři – vlastní třída .otevreno na
     ...    #mapa-panel.
@@ -1012,7 +1012,7 @@ Mapa lze otevřít a zavřít přes #mapa-toggle (mobil)
     Wait For Elements State    ${FRAME} \#mapa-panel.otevreno    detached    timeout=5s
 
 Mapa se vykreslí (Leaflet)
-    [Tags]    smoke    mapa    krehky
+    [Tags]    smoke    mapa
     [Documentation]    M) #mapa je bonus prvek (inicializovatMapu_ v
     ...    Index.html je no-op, pokud se Leaflet CDN nenačte) – test čeká
     ...    na vlastní Leaflet kontejner uvnitř #mapa, ne jen na prázdný
@@ -1021,7 +1021,7 @@ Mapa se vykreslí (Leaflet)
     Wait For Elements State    ${FRAME} \#mapa.leaflet-container    visible    timeout=20s
 
 Seznam míst pod mapou obsahuje řádky, pokud existují akce se souřadnicemi
-    [Tags]    smoke    mapa    krehky
+    [Tags]    smoke    mapa
     [Documentation]    M) F) #mapa-mista (v3.41) je viditelné jen na
     ...    desktopu (≥900px) a naplňuje se JEN pokud aktuálně filtrované
     ...    akce mají platné souřadnice (viz akceProMapu_/sestavSeznamMist_
@@ -1058,7 +1058,7 @@ Klik na titulek karty vybere pin na mapě
     Wait For Elements State    ${FRAME} .nazev-klikatelna.vybrano    detached    timeout=5s
 
 Klik na řádek v seznamu míst vybere pin na mapě
-    [Tags]    mapa    krehky
+    [Tags]    mapa
     [Documentation]    N) D/F) klik na .mapa-misto (v3.41/v3.43) přepne
     ...    výběr stejným sdíleným mechanismem (vybratPin_) jako titulek
     ...    karty (test výš) – ověřeno přes .mapa-misto.vybrano a
@@ -1160,7 +1160,7 @@ Popup pinu u okraje mapy zůstane otevřený po automatickém posunu
     ...    msg=Popup pinu u okraje se po automatickém posunu mapy zavřel (regrese #77)
 
 Header a #controls-oznaceni zůstávají viditelné po scrollu (sticky)
-    [Tags]    ui    krehky
+    [Tags]    ui
     [Documentation]    N) H/I) header i #controls-oznaceni mají
     ...    position: sticky (v3.42) – po scrollu stránky dolů mají zůstat
     ...    na stejné Y pozici ve viewportu (na rozdíl od běžného static
@@ -1180,7 +1180,7 @@ Header a #controls-oznaceni zůstávají viditelné po scrollu (sticky)
     ...    msg=#controls-oznaceni (sticky) změnilo Y pozici po scrollu: ${oznaceni_y_pred} → ${oznaceni_y_po}
 
 Responzivní pásma: střední (900-1359px) omezí main na 656px a mapu zalomí pod obsah
-    [Tags]    ui    krehky
+    [Tags]    ui
     [Documentation]    v3.55 (testovací dluh, krok 4 auditu): @media
     ...    (min-width:900px) and (max-width:1359px) v Index.html omezuje
     ...    main na max-width:656px (strop na 2 sloupce karet) a #mapa-panel
@@ -1201,7 +1201,7 @@ Responzivní pásma: střední (900-1359px) omezí main na 656px a mapu zalomí 
     ...    msg=#mapa-panel (y=${mapa_y}) má být POD main (y=${main_y}, výška=${main_vyska}), ne vedle něj
 
 Responzivní pásma: široké (≥1360px) main přesáhne 656px a mapa zůstává vedle obsahu
-    [Tags]    ui    krehky
+    [Tags]    ui
     [Documentation]    v3.55 (testovací dluh, krok 4 auditu): @media
     ...    (min-width:1360px) zruší strop main (max-width:656px platí jen
     ...    ve středním pásmu výš) a #mapa-panel se stane trvalým sticky
