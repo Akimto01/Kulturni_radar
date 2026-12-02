@@ -209,8 +209,8 @@ Tagy v RF sadě (zavedeno 29. 8. 2026 podle skutečného chování testů):
   v `[Documentation]`).
 - **Ověření nasazení:** „Nasazená verze odpovídá repu“ (API).
 - **Nefunkční:** responzivita (pásma 900 a 1360 px, mobilní viewport přes
-  `New Context`), vodorovný přesah v mobilním režimu prohlížeče (#96), JS chyby
-  v konzoli, sticky prvky.
+  `New Context` v mobilním režimu prohlížeče, `isMobile` a dotyk), vodorovný
+  přesah na mobilu (#96), JS chyby v konzoli, sticky prvky.
 - **Monitoring:** živost ntfy kanálu (API test), samotest a watchdog
   v produkci.
 - **Mimo hlavní sadu:** `api-tests/` (SoapUI a Bruno se stejnými 8
