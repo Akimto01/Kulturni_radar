@@ -1,5 +1,9 @@
 # Changelog
 
+## Testy: mobilní testy v mobilním režimu prohlížeče (z #96) – 2. 12. 2026
+- **`Otevřít radar na mobilním viewportu`** (frontend.robot) otevírá kontext 375×800 s `isMobile=True` a `hasTouch=True`, takže testy mobilního kalendáře a mapy běží ve stejném režimu jako telefon (Chrome v něm mimo jiné zvětší layout viewport při přesahu stránky). Dřív šlo jen o úzké okno, viz analýza úniku #96.
+- Ověřeno proti náhledu větve na Cloudflare: oba mobilní testy (kalendář, mapa) a test #96 PASS. Beze změny aplikace a počtů testů, lint na baseline, pojistka architektury beze změny. Docs: TESTY.md (Nefunkční), BACKLOG.
+
 ## Index.html v3.69: výběr města nepřesáhne šířku mobilu (defekt #96) – 30. 11. 2026
 - **Index.html v3.69** (frontend, backend beze změny): `#profil-select` má `max-width: 100%`. Přirozená šířka podle nejdelší volby (~400 px, „Hradec Králové · Královéhradecký kraj (nikdy neprohledáno)“) roztáhla na telefonech užších než 414 px stránku, ta šla posunout vodorovně (TWA i Chrome) a plovoucí tlačítko `#fab` bylo uříznuté.
 - **Regresní RF test** „Na mobilu se stránka nedá posunout vodorovně (v3.69)“ (`ui`, `regrese`): šířky 360 a 412 px ve vlastním kontextu s `isMobile`, dotykem a DPR 3. `${JS_PRESAHY_MOBILU}` hlásí `scrollWidth` větší než `clientWidth` a viditelné prvky za pravým okrajem. Měří proti `clientWidth`, protože Chrome v mobilním režimu layout viewport zvětší (`innerWidth` 414). Proti produkci v3.68 spadl s `select#profil-select 14-414` na obou šířkách, proti náhledu větve prošel spolu s mobilním kalendářem a mapou. Frontend RF 53 → 54.
