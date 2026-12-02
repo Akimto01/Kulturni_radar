@@ -1569,7 +1569,9 @@ Otevřít radar na mobilním viewportu
     ...    the context that was active before this one", takže se tím
     ...    zpátky obnoví desktopový Context ze Suite Setup pro další testy
     ...    v sadě, bez ruční správy ID.
-    New Context    viewport={'width': 375, 'height': 800}
+    ...    Od 2. 12. 2026 (analýza úniku #96) v mobilním režimu prohlížeče
+    ...    (`isMobile`, dotyk) jako telefon, ne jen úzké okno.
+    New Context    viewport={'width': 375, 'height': 800}    isMobile=True    hasTouch=True
     New Page    ${SITE_URL}
     Wait For Elements State    ${FRAME} header h1    visible    timeout=20s
     Wait For Elements State    ${FRAME} .karta >> nth=0    visible    timeout=20s
