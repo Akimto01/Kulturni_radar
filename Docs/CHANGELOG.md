@@ -1,5 +1,9 @@
 # Changelog
 
+## Android TWA: otisk podpisového klíče Google Play v Digital Asset Links (#80, bod 5) – 2. 12. 2026
+- **`assetlinks.json`:** do `sha256_cert_fingerprints` přibyl otisk podpisového klíče aplikace od Googlu (Play App Signing, `2A:26:…:B1:B2`) za otisk klíče pro nahrávání. Instalace z Google Play se tak otevře na celou obrazovku, ručně instalované APK dál funguje s upload klíčem.
+- AAB 1 (1) nahrané do interního testování, Play App Signing aktivní. Beze změny aplikace. Docs: PROVOZ.md (Android (TWA), oba otisky a kde najít Googlův).
+
 ## Testy: mobilní testy v mobilním režimu prohlížeče (z #96) – 2. 12. 2026
 - **`Otevřít radar na mobilním viewportu`** (frontend.robot) otevírá kontext 375×800 s `isMobile=True` a `hasTouch=True`, takže testy mobilního kalendáře a mapy běží ve stejném režimu jako telefon (Chrome v něm mimo jiné zvětší layout viewport při přesahu stránky). Dřív šlo jen o úzké okno, viz analýza úniku #96.
 - Ověřeno proti náhledu větve na Cloudflare: oba mobilní testy (kalendář, mapa) a test #96 PASS. Beze změny aplikace a počtů testů, lint na baseline, pojistka architektury beze změny. Docs: TESTY.md (Nefunkční), BACKLOG.

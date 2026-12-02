@@ -5,7 +5,8 @@
       "namespace": "android_app",
       "package_name": "cz.kulturniradar.app",
       "sha256_cert_fingerprints": [
-        "7E:48:A6:0C:86:BB:4B:20:EF:87:0A:D3:F9:14:5F:DB:9D:02:E7:EF:FE:53:7D:D5:15:A4:50:69:0F:0F:DC:C9"
+        "7E:48:A6:0C:86:BB:4B:20:EF:87:0A:D3:F9:14:5F:DB:9D:02:E7:EF:FE:53:7D:D5:15:A4:50:69:0F:0F:DC:C9",
+        "2A:26:C9:CC:97:C9:EB:EA:66:B8:77:67:A4:5A:4F:E5:16:D8:2E:96:63:D7:8A:DE:E2:44:F9:C7:E4:4E:B1:B2"
       ]
     }
   }

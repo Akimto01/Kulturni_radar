@@ -142,10 +142,18 @@ SHA-256 otisk certifikátu upload klíče:
 **Digital Asset Links:** `apps-script/pwa/.well-known/assetlinks.json` (relace
 `delegate_permission/common.handle_all_urls`, balíček `cz.kulturniradar.app`). Na web ho dostane
 build příkaz Pages (`cp -r apps-script/pwa/. dist/`, viz výše). Pole `sha256_cert_fingerprints`
-dnes obsahuje otisk upload klíče. Po zapnutí Play App Signing se do pole přidá i otisk klíče
-z Google Play (Play Console, Integrita aplikace); aplikace z Play je podepsaná tímto klíčem.
+obsahuje dva otisky (od 2. 12. 2026):
+
+- **klíč pro nahrávání** (upload klíč z lokálního keystoru výše): podepisuje ručně instalované
+  APK (`app-release-signed.apk`),
+- **podpisový klíč aplikace od Googlu** (Play App Signing): Google Play jím znovu podepisuje
+  každou instalaci z obchodu. Otisk je v Play Console → Integrita aplikace → Podepisování
+  aplikací (úryvek JSON Digital Asset Links):
+  `2A:26:C9:CC:97:C9:EB:EA:66:B8:77:67:A4:5A:4F:E5:16:D8:2E:96:63:D7:8A:DE:E2:44:F9:C7:E4:4E:B1:B2`.
+
 Když otisk podpisu nesedí s `assetlinks.json`, appka se otevře s lištou adresy (Custom Tab)
-místo celé obrazovky. Ověření po nasazení:
+místo celé obrazovky: bez Googlova otisku se to stane každé instalaci z Google Play, bez
+otisku upload klíče ručně instalovanému APK. Ověření po nasazení:
 `curl -sI https://kulturniradar.cz/.well-known/assetlinks.json` (content-type `application/json`,
 ne `text/html` ze SPA fallbacku) a
 `https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://kulturniradar.cz&relation=delegate_permission/common.handle_all_urls`.
