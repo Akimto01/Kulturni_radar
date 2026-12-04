@@ -68,7 +68,11 @@ function zakazano(nazev) {
 
 /** Vytvoří čerstvý kontext se skriptem; volby umožní nastavit properties. */
 function nactiRadar(volby = {}) {
-  const props = Object.assign({}, volby.properties || {});
+  // v3.69 (#99): výchozí tajemství relací, ať přihlášení v testech nesahá na
+  // LockService (vytváření tajemství pod zámkem). volby.bezTajemstviRelace: true
+  // ho vynechá (testy vytvoření tajemství a jeho smazání).
+  const props = Object.assign(volby.bezTajemstviRelace ? {} : { RELACE_TAJEMSTVI: 'test-tajemstvi-relaci' },
+    volby.properties || {});
   const odeslane = [];   // zachycené MailApp.sendEmail volání
   const ctxSleepMs = []; // zachycené Utilities.sleep (retry pauzy)
   const cacheStore = {}; // v3.26: in-memory stub CacheService.getScriptCache()
@@ -82,7 +86,11 @@ function nactiRadar(volby = {}) {
     Session: { getScriptTimeZone: () => 'Europe/Prague' },
     Utilities: {
       formatDate: (d, tz, vzor) => formatujDatum(d, vzor),
-      newBlob: (s) => ({ getBytes: () => Buffer.from(String(s), 'utf8') }),
+      // v3.69: newBlob umí i pole bajtů (dekódovaná relace) a getDataAsString
+      newBlob: (s) => {
+        const buf = Array.isArray(s) ? Buffer.from(s.map(b => b & 0xFF)) : Buffer.from(String(s), 'utf8');
+        return { getBytes: () => buf, getDataAsString: () => buf.toString('utf8') };
+      },
       sleep: (ms) => { ctxSleepMs.push(ms); },   // testy nečekají, jen evidují
       // v3.20: hashování PINů. Vrací pole SIGNED bajtů (-128..127) stejně jako
       // skutečný Apps Script computeDigest – hashPin_ v .gs proto dělá (b & 0xFF).
@@ -95,6 +103,21 @@ function nactiRadar(volby = {}) {
       },
       // v3.20: sůl pro nastavPin_ (v testech deterministická náhoda není potřeba)
       getUuid: () => require('node:crypto').randomUUID(),
+      // v3.69 (#99): relace. HMAC vrací SIGNED bajty jako Apps Script, base64
+      // web-safe s doplněním „=“; dekódování neplatného vstupu vyhodí výjimku.
+      computeHmacSha256Signature: (hodnota, klic) => {
+        const mac = require('node:crypto').createHmac('sha256', Buffer.from(String(klic), 'utf8'))
+          .update(String(hodnota), 'utf8').digest();
+        return Array.from(mac, b => (b > 127 ? b - 256 : b));
+      },
+      base64EncodeWebSafe: (data) => {
+        const buf = Array.isArray(data) ? Buffer.from(data.map(b => b & 0xFF)) : Buffer.from(String(data), 'utf8');
+        return buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_');
+      },
+      base64DecodeWebSafe: (text) => {
+        if (!/^[A-Za-z0-9_-]*={0,2}$/.test(String(text))) throw new Error('Neplatný base64 (stub)');
+        return Array.from(Buffer.from(String(text), 'base64url'), b => (b > 127 ? b - 256 : b));
+      },
     },
     PropertiesService: {
       // v3.45: deleteProperty/getKeys (limit pokusů na PIN) + volby.propertiesThrows

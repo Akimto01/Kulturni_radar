@@ -1,8 +1,8 @@
 /**
  * KULTURNÍ RADAR – automatizace (Apps Script)
  * ============================================
- * Verze: 3.68 (4. 12. 2026) – /exec bez parametru api vrací jen text s odkazem na kulturniradar.cz, žádnou HTML stránku (#99, krok 0)
- * (předchozí: 3.67 – samotest a návrh duplicit (najdiDuplicity_) používají pojistku série jeAkceVSerii_ jako párování při zápisu)
+ * Verze: 3.69 (4. 12. 2026) – relace po přihlášení PINem: akce pod profilem a čtení označení jen s platnou relací (#99, krok 2)
+ * (předchozí: 3.68 – /exec bez parametru api vrací jen text s odkazem na kulturniradar.cz, žádnou HTML stránku (#99, krok 0))
  *
  * Co skript dělá:
  *  - Mimořádná kontrola: instalovatelný onEdit trigger hlídá KRITÉRIA!B11.
@@ -77,7 +77,7 @@ const COL_Y = 25;        // Profil lokality
  *  pole ani neposílá do apiEvents_ (ten čte přesně AKCE_COLS sloupců). */
 const COL_Z = 26;
 
-const VERZE = '3.68';       // jediný zdroj pravdy – hlásí se v ?api=meta
+const VERZE = '3.69';       // jediný zdroj pravdy – hlásí se v ?api=meta
 // v3.47: Sonnet 5.5 pro VŠECHNY běhy. Sonnet 4.6 je legacy a dražší ($3/$15
 // vs. $2/$10 za MTok). Haiku pro denní kontrolu (v3.27) ukončen: v září 25
 // z 30 běhů vrátilo 0 akcí, v říjnu 10 z 26 (viz CHANGELOG v3.47).
@@ -202,11 +202,11 @@ const EXEC_BEZ_API_TEXT = 'Kulturní radar běží na https://kulturniradar.cz';
  * GET /exec?api=events   → JSON akce
  * GET /exec?api=places   → JSON stálá místa
  * GET /exec?api=meta     → profily, kategorie, poslední kontroly
+ * v3.69 (#99): GET ?api=run zrušen (token nepatří do URL, spouští se jen POSTem)
  */
 function doGet(e) {
   const api = (e && e.parameter && e.parameter.api) || '';
   const profil = (e && e.parameter && e.parameter.profil) || '';
-  const uzivatelId = (e && e.parameter && e.parameter.uzivatel) || '';
 
   if (!api) {
     return ContentService
@@ -217,11 +217,11 @@ function doGet(e) {
   let data;
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
-    if (api === 'events') data = readEventsApi_(ss, profil, (e.parameter && e.parameter.oznacene) === '1', uzivatelId);
+    // v3.69 (#99): parametr uzivatel se ignoruje; osobní označení jen přes POST 'events' s relací
+    if (api === 'events') data = readEventsApi_(ss, profil, (e.parameter && e.parameter.oznacene) === '1', '');
     else if (api === 'places') data = readPlacesApi_(ss, profil);
     else if (api === 'meta') data = readMetaApi_(ss);
     else if (api === 'uzivatele') data = apiSeznamUzivatelu_(ss);   // v3.21: seznam profilů pro statický frontend (jen id+jméno, bez PINů)
-    else if (api === 'run') data = spustKontroluCore_((e.parameter && e.parameter.token) || '');
     else data = { ok: false, error: 'Neznámý endpoint: ' + api };
   } catch (err) {
     data = { ok: false, error: String(err) };
@@ -240,20 +240,36 @@ function routePost_(body, ss) {
   const akce = (body && body.akce) || '';
   if (akce === 'run')    return spustKontroluCore_(body.token);
   if (akce === 'login')  return apiPrihlaseniUzivatele_(ss, body.uzivatelId, body.pin);
-  if (akce === 'toggle') return apiToggle_(ss, body.id, body.typ, body.uzivatelId);
-  if (akce === 'toggle-misto') return apiToggleMisto_(ss, body.misto, body.obec, body.uzivatelId);
-  if (akce === 'filtry') return apiSetFiltry_(ss, body.uzivatelId, body.filtry);
-  if (akce === 'set-notifikace') return apiSetNotifikace_(ss, body.uzivatelId, body.notifikace);
-  if (akce === 'vygenerovat-ntfy-tema') return apiVygenerovatNtfyTema_(ss, body.uzivatelId);
-  if (akce === 'najdi')  return apiNajdiProUzivatele_(ss, body.uzivatelId, body.token);
-  if (akce === 'kontakt') return apiKontakt_(body.jmeno, body.zprava, body.email, body.uzivatelId);
   if (akce === 'email-tip') return apiEmailTip_(ss, body.token, body.from, body.subject, body.text);
-  return { ok: false, error: 'Neznámá akce.' };
+  if (akce === 'kontakt') {
+    // v3.69 (#99): profil do mailu jen z platné relace, jinak anonymní (formulář jde i bez přihlášení)
+    const overeni = body.relace ? overitRelaci_(ss, body.relace) : null;
+    return apiKontakt_(body.jmeno, body.zprava, body.email, overeni && overeni.ok ? overeni.uzivatelId : '');
+  }
+  if (AKCE_POD_PROFILEM.indexOf(akce) < 0) return { ok: false, error: 'Neznámá akce.' };
+
+  // v3.69 (#99): akce pod profilem jen s platnou relací; uzivatelId z relace,
+  // body.uzivatelId se ignoruje.
+  const overeni = overitRelaci_(ss, body.relace);
+  if (!overeni.ok) return overeni;
+  const id = overeni.uzivatelId;
+  if (akce === 'events') return readEventsApi_(ss, String(body.profil || ''), !!body.oznacene, id);
+  if (akce === 'toggle') return apiToggle_(ss, body.id, body.typ, id);
+  if (akce === 'toggle-misto') return apiToggleMisto_(ss, body.misto, body.obec, id);
+  if (akce === 'filtry') return apiSetFiltry_(ss, id, body.filtry);
+  if (akce === 'set-notifikace') return apiSetNotifikace_(ss, id, body.notifikace);
+  if (akce === 'vygenerovat-ntfy-tema') return apiVygenerovatNtfyTema_(ss, id);
+  return apiNajdiProUzivatele_(ss, id, body.token);   // 'najdi': relace a navíc WEB_TOKEN
 }
 
+/** v3.69 (#99): POST akce, které vyžadují platnou relaci (routePost_). */
+const AKCE_POD_PROFILEM = ['events', 'toggle', 'toggle-misto', 'filtry', 'set-notifikace',
+  'vygenerovat-ntfy-tema', 'najdi'];
+
 /**
- * POST /exec {akce:'run'|'login'|'toggle'|'filtry'|'najdi'|'kontakt'|
- *   'set-notifikace'|'vygenerovat-ntfy-tema', ...} → JSON.
+ * POST /exec {akce:'run'|'login'|'events'|'toggle'|'toggle-misto'|'filtry'|
+ *   'set-notifikace'|'vygenerovat-ntfy-tema'|'najdi'|'kontakt'|'email-tip', ...} → JSON.
+ * v3.69: akce pod profilem nesou `relace` z odpovědi loginu (viz overitRelaci_).
  * v3.21: rozšířeno z původního jen-run na plné API pro statický frontend
  * (GitHub Pages) – google.script.run mimo Apps Script neexistuje.
  */
@@ -505,60 +521,6 @@ function readMetaApi_(ss) {
   }
 
   return { ok: true, aktivniProfil, profily, kategorie, posledniKontrola, verze: VERZE };
-}
-
-// ---------------------------------------------------------------------------
-// WRAPPER FUNKCE pro google.script.run (volané z Index.html)
-// v3.68 (#99): /exec už HTML stránku nevrací, takže tyhle wrappery nikdo
-// nevolá; zbývající úklid (wrappery, větev JE_V_APPS_SCRIPTU v Index.html)
-// patří k dalším krokům #99.
-// ---------------------------------------------------------------------------
-
-function apiMeta()              { return readMetaApi_(SpreadsheetApp.getActiveSpreadsheet()); }
-function apiEvents(profil, zahrnoutOznacene, uzivatelId) {
-  return readEventsApi_(SpreadsheetApp.getActiveSpreadsheet(), profil || '', !!zahrnoutOznacene, uzivatelId || '');
-}
-function apiPlaces(profil)      { return readPlacesApi_(SpreadsheetApp.getActiveSpreadsheet(), profil || ''); }
-function apiSpustKontrolu(tok)  { return spustKontroluCore_(tok); }
-/** Přepne označení (oblíbené/navštíveno) u dané akce PRO PŘIHLÁŠENÝ uživatelský
- *  profil; vrací aktuální stav obou příznaků TOHOTO profilu. */
-function apiToggle(id, typ, uzivatelId) {
-  return apiToggle_(SpreadsheetApp.getActiveSpreadsheet(), id, typ, uzivatelId);
-}
-
-/** v3.26: přepne „oblíbené místo" (misto+obec, ne ID akce) PRO PŘIHLÁŠENÝ
- *  uživatelský profil. */
-function apiToggleMisto(misto, obec, uzivatelId) {
-  return apiToggleMisto_(SpreadsheetApp.getActiveSpreadsheet(), misto, obec, uzivatelId);
-}
-
-/** Přihlášení uživatelského profilu (ID + PIN) – volané z přihlašovací obrazovky. */
-function apiPrihlaseniUzivatele(uzivatelId, pin) {
-  return apiPrihlaseniUzivatele_(SpreadsheetApp.getActiveSpreadsheet(), uzivatelId, pin);
-}
-/** Seznam profilů (jen ID+jméno, bez PINů) pro dlaždice na přihlašovací obrazovce. */
-function apiSeznamUzivatelu() {
-  return apiSeznamUzivatelu_(SpreadsheetApp.getActiveSpreadsheet());
-}
-/** Uloží osobní filtry (kategorie/dojezd) přihlášeného uživatelského profilu. */
-function apiSetFiltry(uzivatelId, filtryObj) {
-  return apiSetFiltry_(SpreadsheetApp.getActiveSpreadsheet(), uzivatelId, filtryObj);
-}
-/** v3.33 (krok E): uloží osobní nastavení notifikací (kanál/frekvence/obsah). */
-function apiSetNotifikace(uzivatelId, notifikaceObj) {
-  return apiSetNotifikace_(SpreadsheetApp.getActiveSpreadsheet(), uzivatelId, notifikaceObj);
-}
-/** v3.33 (krok E): vygeneruje a uloží nové ntfy téma pro přihlášeného uživatele. */
-function apiVygenerovatNtfyTema(uzivatelId) {
-  return apiVygenerovatNtfyTema_(SpreadsheetApp.getActiveSpreadsheet(), uzivatelId);
-}
-/** Odešle zprávu z kontaktního formuláře – dostupné i bez přihlášení. */
-function apiKontakt(jmeno, zprava, email, uzivatelId) {
-  return apiKontakt_(jmeno, zprava, email, uzivatelId);
-}
-/** Spustí AI hledání s osobními kritérii uživatelského profilu (na vyžádání, token chrání). */
-function apiNajdiProUzivatele(uzivatelId, tok) {
-  return apiNajdiProUzivatele_(SpreadsheetApp.getActiveSpreadsheet(), uzivatelId, tok);
 }
 
 /** Sdílené jádro spouštění z webu: token → cooldown → asynchronní trigger. */
@@ -2022,11 +1984,106 @@ function apiPrihlaseniUzivatele_(ss, uzivatelId, pin, ted) {
     return { ok: false, error: 'nesprávný PIN' };
   }
   if (stav) ulozitStavPinu_(uzivatelId, null);   // úspěch vynuluje počítadlo
+  const relace = vydatRelaci_(uzivatel, nyni);    // v3.69 (#99): jen po ověřeném PINu
+  if (!relace) return { ok: false, error: 'Přihlášení se teď nepodařilo, zkus to prosím znovu.' };
   let filtry = {};
   try { filtry = uzivatel.filtry ? JSON.parse(uzivatel.filtry) : {}; } catch (e) { filtry = {}; }
   let notifikace = {};
   try { notifikace = uzivatel.notifikace ? JSON.parse(uzivatel.notifikace) : {}; } catch (e) { notifikace = {}; }
-  return { ok: true, id: uzivatel.id, jmeno: uzivatel.jmeno, filtry, notifikace };
+  return { ok: true, id: uzivatel.id, jmeno: uzivatel.jmeno, filtry, notifikace,
+    relace: relace.relace, relacePlatnostDo: relace.relacePlatnostDo };
+}
+
+// ---------------------------------------------------------------------------
+// RELACE (v3.69, #99) – podepsaný token vydaný po ověřeném PINu. Akce pod
+// profilem a čtení jeho označení berou uzivatelId jen z ověřené relace, nikdy
+// z požadavku. Na serveru se drží jen tajemství RELACE_TAJEMSTVI (Script
+// Properties), relace sama nikde. Tvar: <id base64url>.<platnostDo ms>.<podpis>,
+// podpis = HMAC-SHA256(tajemství, "v1|id|platnostDo|pinHash"). pinHash
+// v podpisu: změna PINu zneplatní všechny relace profilu; smazání tajemství
+// zneplatní relace všech. Relace ani tělo požadavku se nikam nelogují.
+// ---------------------------------------------------------------------------
+
+const RELACE_PLATNOST_MS = 12 * 60 * 60 * 1000;   // 12 h pevně, bez prodlužování
+const RELACE_TAJEMSTVI_KLIC = 'RELACE_TAJEMSTVI';
+/** Odpověď pro neplatnou relaci: strojově čitelné pole relace pro frontend. */
+function neplatnaRelace_() {
+  return { ok: false, relace: 'neplatna', error: 'Přihlášení vypršelo nebo neplatí, přihlas se prosím znovu.' };
+}
+
+/** Tajemství pro podpis relací ze Script Properties. vytvorit=true (jen při
+ *  přihlášení): když chybí, vytvoří ho pod zámkem skriptu, ať dva souběžné
+ *  loginy nezaloží dvě různá. Chyba úložiště nebo obsazený zámek → null. */
+function ziskatTajemstviRelaci_(vytvorit) {
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const ulozene = props.getProperty(RELACE_TAJEMSTVI_KLIC);
+    if (ulozene || !vytvorit) return ulozene || null;
+    const zamek = LockService.getScriptLock();
+    if (!zamek.tryLock(10000)) return null;
+    try {
+      const poZamku = props.getProperty(RELACE_TAJEMSTVI_KLIC);
+      if (poZamku) return poZamku;
+      const nove = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+      props.setProperty(RELACE_TAJEMSTVI_KLIC, nove);
+      return nove;
+    } finally {
+      zamek.releaseLock();
+    }
+  } catch (e) {
+    Logger.log('Relace: tajemství nejde načíst ani vytvořit.');
+    return null;
+  }
+}
+
+/** PURE: podpis relace (base64url). */
+function podpisRelace_(tajemstvi, uzivatelId, platnostDo, pinHash) {
+  const vstup = 'v1|' + uzivatelId + '|' + platnostDo + '|' + pinHash;
+  return Utilities.base64EncodeWebSafe(
+    Utilities.computeHmacSha256Signature(vstup, tajemstvi, Utilities.Charset.UTF_8));
+}
+
+/** PURE: porovnání dvou řetězců bez předčasného konce (délka se prozradí, obsah ne). */
+function shodneRetezce_(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  return a.split('').reduce((rozdil, znak, i) => rozdil | (znak.charCodeAt(0) ^ b.charCodeAt(i)), 0) === 0;
+}
+
+/** Vydá relaci pro uživatele s ověřeným PINem ({id, pinHash} z readUzivatele_).
+ *  Vrací { relace, relacePlatnostDo }, nebo null, když chybí tajemství. */
+function vydatRelaci_(uzivatel, ted) {
+  const tajemstvi = ziskatTajemstviRelaci_(true);
+  if (!tajemstvi || !uzivatel || !uzivatel.id) return null;
+  const platnostDo = (ted || Date.now()) + RELACE_PLATNOST_MS;
+  const idB64 = Utilities.base64EncodeWebSafe(uzivatel.id, Utilities.Charset.UTF_8);
+  const podpis = podpisRelace_(tajemstvi, uzivatel.id, platnostDo, uzivatel.pinHash);
+  return { relace: idB64 + '.' + platnostDo + '.' + podpis, relacePlatnostDo: platnostDo };
+}
+
+/** Ověří relaci z požadavku. Vrací { ok: true, uzivatelId }, nebo
+ *  neplatnaRelace_() bez rozlišení důvodu navenek. ID profilu je součást
+ *  podpisu, takže tvar ani obsah částí se zvlášť nekontroluje: cokoli, co
+ *  nevzniklo ve vydatRelaci_ s aktuálním tajemstvím a PINem, neprojde podpisem.
+ *  Poškozená relace (výjimka při dekódování) ani výpadek čtení listu nesmí
+ *  projít ani shodit požadavek. `ted` jen pro testy. */
+function overitRelaci_(ss, relace, ted) {
+  try {
+    const casti = String(relace).split('.');
+    if (casti.length !== 3) return neplatnaRelace_();
+    const nyni = ted || Date.now();
+    const platnostDo = Number(casti[1]);
+    if (!(platnostDo > nyni && platnostDo <= nyni + RELACE_PLATNOST_MS)) return neplatnaRelace_();
+    const tajemstvi = ziskatTajemstviRelaci_(false);
+    if (!tajemstvi) return neplatnaRelace_();
+    const uzivatelId = Utilities.newBlob(Utilities.base64DecodeWebSafe(casti[0])).getDataAsString();
+    const uzivatel = readUzivatele_(ss).find(u => u.id === uzivatelId);
+    if (!uzivatel || !shodneRetezce_(casti[2], podpisRelace_(tajemstvi, uzivatelId, platnostDo, uzivatel.pinHash))) {
+      return neplatnaRelace_();
+    }
+    return { ok: true, uzivatelId };
+  } catch (e) {
+    return neplatnaRelace_();
+  }
 }
 
 /** API: seznam profilů k výběru na přihlašovací obrazovce (jen ID + jméno, žádné PINy). */

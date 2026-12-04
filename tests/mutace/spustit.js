@@ -25,7 +25,7 @@ const zdroj = path.join(koren, 'apps-script', 'kulturni_radar.gs');
 const kopieRel = '.stryker-src/kulturni_radar.js';
 // kritické funkce podle Docs/testovani/POKRYTI.md (metrika „mutační skóre kritických funkcí“)
 const KRITICKE = ['runCheck_', 'upsertEvents_', 'parseCzDate_', 'apiToggle_', 'apiSetFiltry_', 'spustKontroluCore_',
-  'apiNajdiProUzivatele_', 'digestRange_', 'weekendDigest', 'smiZacitDalsiMesto_'];
+  'apiNajdiProUzivatele_', 'digestRange_', 'weekendDigest', 'smiZacitDalsiMesto_', 'vydatRelaci_', 'overitRelaci_'];
 
 /** Rozsah řádků funkce nejvyšší úrovně: od `function nazev(` po první řádek, který je jen `}`. */
 function rozsahFunkce(radky, nazev) {

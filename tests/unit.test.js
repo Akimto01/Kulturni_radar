@@ -19,6 +19,12 @@ function shodneNapricRealmy(skutecne, ocekavane, zprava) {
   assert.equal(JSON.stringify(skutecne), JSON.stringify(ocekavane), zprava);
 }
 
+/** v3.69 (#99): platná relace profilu `id` ze ss (jako po úspěšném přihlášení PINem). */
+function relaceTest_(ctx, ss, id, ted) {
+  const uzivatel = ctx.readUzivatele_(ss).find(u => u.id === id);
+  return ctx.vydatRelaci_(uzivatel, ted).relace;
+}
+
 // ---------------------------------------------------------------------------
 // parseEvents_ – záložní textový parser (primární cesta je tool use)
 // ---------------------------------------------------------------------------
@@ -2229,11 +2235,12 @@ test('v3.30: apiPrihlaseniUzivatele_ – vrací i notifikace (validní JSON, roz
 test('v3.30: routePost_ – akce "set-notifikace"/"vygenerovat-ntfy-tema" se routují správně', () => {
   const ctx = nactiRadar();
   const ss = fakeSpreadsheet({ 'UŽIVATELÉ': [[], ['vojta', 'Vojta', 'h', '{}', '', '{}']] });
+  const relace = relaceTest_(ctx, ss, 'vojta');
   const nastaveno = ctx.routePost_(
-    { akce: 'set-notifikace', uzivatelId: 'vojta', notifikace: { kanaly: [] } }, ss);
+    { akce: 'set-notifikace', relace, notifikace: { kanaly: [] } }, ss);
   assert.equal(nastaveno.ok, true);
 
-  const tema = ctx.routePost_({ akce: 'vygenerovat-ntfy-tema', uzivatelId: 'vojta' }, ss);
+  const tema = ctx.routePost_({ akce: 'vygenerovat-ntfy-tema', relace }, ss);
   assert.equal(tema.ok, true);
   assert.match(tema.ntfyTema, /^radar-/);
 });
@@ -2464,37 +2471,6 @@ test('v3.32: sendUserNotifications_ – reálné odeslání pošle e-mail a zap�
   assert.match(ulozeno.posledniOdeslano, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/, 'ISO 8601, ne Sheets Date');
 });
 
-// ---------------------------------------------------------------------------
-// v3.33: NOTIFIKACE krok E (backend část) – no-underscore wrappery
-// apiSetNotifikace/apiVygenerovatNtfyTema, potřebné pro google.script.run
-// volání z frontendu (stejný vzor jako apiSetFiltry/apiSetFiltry_).
-// ---------------------------------------------------------------------------
-
-test('v3.33: apiSetNotifikace (wrapper) volá apiSetNotifikace_ přes aktivní spreadsheet se stejnými argumenty', () => {
-  const ctx = nactiRadar();
-  const ss = fakeSpreadsheet({ 'UŽIVATELÉ': [[], ['vojta', 'Vojta', 'h', '{}', '', '{}']] });
-  ctx.SpreadsheetApp.getActiveSpreadsheet = () => ss;
-
-  const vysledek = ctx.apiSetNotifikace('vojta',
-    { kanaly: ['email'], email: 'a@b.cz', frekvenceDny: 7, obsah: ['kategorie'] });
-  assert.equal(vysledek.ok, true);
-  const ulozeno = JSON.parse(ss.__sheets['UŽIVATELÉ'].rows[1][5]);
-  assert.deepEqual(ulozeno.kanaly, ['email']);
-  assert.equal(ulozeno.email, 'a@b.cz');
-});
-
-test('v3.33: apiVygenerovatNtfyTema (wrapper) volá apiVygenerovatNtfyTema_ přes aktivní spreadsheet', () => {
-  const ctx = nactiRadar();
-  const ss = fakeSpreadsheet({ 'UŽIVATELÉ': [[], ['vojta', 'Vojta', 'h', '{}', '', '{}']] });
-  ctx.SpreadsheetApp.getActiveSpreadsheet = () => ss;
-
-  const vysledek = ctx.apiVygenerovatNtfyTema('vojta');
-  assert.equal(vysledek.ok, true);
-  assert.match(vysledek.ntfyTema, /^radar-[0-9a-f]{32}$/);
-  const ulozeno = JSON.parse(ss.__sheets['UŽIVATELÉ'].rows[1][5]);
-  assert.equal(ulozeno.ntfyTema, vysledek.ntfyTema, 'wrapper skutečně zapsal do stejného ss, ne do nějakého jiného');
-});
-
 test('v3.20: sirotci s neexistujícím uživatelem – filtr nad řádky OZNAČENÍ', () => {
   // Logika ze samotestu: záznam s uzivatel mimo platnou množinu je sirotek;
   // prázdný uzivatel (historický formát) se za sirotka nepovažuje.
@@ -2539,17 +2515,22 @@ test('v3.21: routePost_ login – správný PIN projde přes POST routu (stejná
   assert.equal(spatny.ok, false);
 });
 
-test('v3.21: routePost_ toggle – bez uzivatelId vrací ok:false (přihlášení povinné i přes HTTP)', () => {
-  const vysledek = r.routePost_({ akce: 'toggle', id: '42', typ: 'oblibene', uzivatelId: '' },
+test('v3.21/v3.69: routePost_ toggle – bez relace vrací ok:false s relace „neplatna“ (přihlášení povinné i přes HTTP)', () => {
+  const vysledek = r.routePost_({ akce: 'toggle', id: '42', typ: 'oblibene', uzivatelId: 'vojta' },
     { getSheetByName: () => null });
   assert.equal(vysledek.ok, false);
-  assert.match(vysledek.error, /profil/);
+  assert.equal(vysledek.relace, 'neplatna');
+  assert.match(vysledek.error, /přihlas se/);
 });
 
-test('v3.21: routePost_ najdi – špatný token odmítnut PŘED jakoukoli dražší operací', () => {
-  const vysledek = r.routePost_({ akce: 'najdi', uzivatelId: 'vojta', token: 'spatny' }, null);
+test('v3.21/v3.69: routePost_ najdi – s platnou relací špatný WEB_TOKEN odmítnut PŘED jakoukoli dražší operací, bez relace odmítnuto dřív', () => {
+  const ctx = nactiRadar();
+  const ss = fakeSpreadsheet({ 'UŽIVATELÉ': [[], ['vojta', 'Vojta', 'sul$h', '{}', '', '{}']] });
+  const vysledek = ctx.routePost_({ akce: 'najdi', relace: relaceTest_(ctx, ss, 'vojta'), token: 'spatny' }, ss);
   assert.equal(vysledek.ok, false);
   assert.match(vysledek.error, /token/i);
+  const bezRelace = ctx.routePost_({ akce: 'najdi', uzivatelId: 'vojta', token: 'spatny' }, ss);
+  assert.equal(bezRelace.relace, 'neplatna');
 });
 
 // ---------------------------------------------------------------------------
@@ -4442,7 +4423,7 @@ test('v3.45: přihlášení – neexistující profil → „profil nenalezen“
   const v = ctx.apiPrihlaseniUzivatele_(ssSProfilem_(ctx), 'nikdo', '1234', T0);
   assert.equal(v.ok, false);
   assert.equal(v.error, 'profil nenalezen', 'zpřísněná aserce – dřív se ověřovalo jen ok:false');
-  assert.equal(Object.keys(ctx.__props).length, 0, 'vymyšlená ID nesmí plnit Script Properties');
+  assert.equal(Object.keys(ctx.__props).filter(k => k !== 'RELACE_TAJEMSTVI').length, 0, 'vymyšlená ID nesmí plnit Script Properties');
 });
 
 test('v3.45: delkaZamkuPinu_ – 0 pod limitem a mezi násobky, 15/30/60 min, strop 24 h', () => {
@@ -4510,10 +4491,13 @@ test('v3.45: úspěch před dosažením limitu vynuluje počítadlo (chyby se ne
   }
 });
 
-test('v3.45: výpadek PropertiesService → fail-open (správný PIN projde, špatný jen „nesprávný PIN“)', () => {
+test('v3.45/v3.69: výpadek PropertiesService → limit PINu fail-open (špatný PIN jen „nesprávný PIN“), ale bez tajemství relace se správný PIN nepřihlásí (#99)', () => {
   const ctx = nactiRadar({ propertiesThrows: true });
   const ss = ssSProfilem_(ctx);
-  assert.equal(ctx.apiPrihlaseniUzivatele_(ss, 'vojta', '1234', T0).ok, true);
+  const spravny = ctx.apiPrihlaseniUzivatele_(ss, 'vojta', '1234', T0);
+  assert.equal(spravny.ok, false, 'bez tajemství nejde vydat relaci, přihlášení bez relace by k ničemu nebylo');
+  assert.match(spravny.error, /nepodařilo/);
+  assert.equal('relace' in spravny, false);
   assert.equal(ctx.apiPrihlaseniUzivatele_(ss, 'vojta', '0000', T0).error, 'nesprávný PIN');
 });
 
@@ -5483,7 +5467,7 @@ test('#35 apiNajdiProUzivatele_: zámek obsazený → srozumitelná odpověď, A
 
 test('#35 apiNajdiProUzivatele_: úspěch → osobní filtry v payloadu, akce zapsané, KONTROLY s typem hledání, tvar odpovědi pro frontend, zámek uvolněn', () => {
   const f = pripravNajdi_({ fronta: [odpovedAi_([AKCE_RC])] });
-  const odp = f.ctx.routePost_({ akce: 'najdi', uzivatelId: 'u1', token: 'tok-ok' }, f.ss);
+  const odp = f.ctx.routePost_({ akce: 'najdi', relace: relaceTest_(f.ctx, f.ss, 'u1'), token: 'tok-ok' }, f.ss);
 
   assert.equal(odp.ok, true);
   assert.equal(odp.jmeno, 'Vojta');
@@ -5656,7 +5640,7 @@ const uzivateleListy_ = () => ({ 'UŽIVATELÉ': [UZIVATELE_H4,
 test('#35 apiSetFiltry_: uložení přes routePost_ (akce filtry) zapíše JSON do sloupce Filtry správného uživatele, ostatní beze změny', () => {
   const ss = fakeSpreadsheet(uzivateleListy_());
   const ctx = nactiRadar({ ss });
-  const odp = ctx.routePost_({ akce: 'filtry', uzivatelId: 'u2', filtry: { kategorie: 'hudba', dojezd: '45 min' } }, ss);
+  const odp = ctx.routePost_({ akce: 'filtry', relace: relaceTest_(ctx, ss, 'u2'), filtry: { kategorie: 'hudba', dojezd: '45 min' } }, ss);
   assert.equal(odp.ok, true);
   const rows = ss.getSheetByName('UŽIVATELÉ').rows;
   assert.equal(rows[2][3], '{"kategorie":"hudba","dojezd":"45 min"}');
@@ -6417,9 +6401,6 @@ test('#72 updateMista: prompt obsahuje známá místa profilu s ID a limit 20', 
  *  doplnit ji sem ve stejném commitu, jinak test spadne. Pomocné funkce končí _. */
 const SCHVALENE_VEREJNE_FUNKCE = [
   'doGet', 'doPost',
-  'apiMeta', 'apiEvents', 'apiPlaces', 'apiSpustKontrolu', 'apiToggle', 'apiToggleMisto',
-  'apiPrihlaseniUzivatele', 'apiSeznamUzivatelu', 'apiSetFiltry', 'apiSetNotifikace',
-  'apiVygenerovatNtfyTema', 'apiKontakt', 'apiNajdiProUzivatele',
   'onOpen', 'migraceUzivatelskeProfily', 'menuRunNow', 'testNtfy', 'setupTriggers',
   'onEditInstallable', 'dailyCheck', 'markPastEvents', 'odemknoutVsechnyProfily',
   'sendUserNotifications', 'doplnitSouradniceZpetne', 'prepocitatPocasi',
@@ -6472,4 +6453,289 @@ test('#99 doGet bez parametru api vrací text s odkazem na kulturniradar.cz, ne 
   const api = ctx.doGet({ parameter: { api: 'neexistuje' } });
   assert.equal(api.getMimeType(), 'JSON');
   assert.equal(JSON.parse(api.getContent()).ok, false);
+});
+
+// ---------------------------------------------------------------------------
+// v3.69 (#99, krok 2): relace po přihlášení PINem. Akce pod profilem a čtení
+// označení berou profil jen z ověřené relace, nikdy z těla požadavku.
+// ---------------------------------------------------------------------------
+
+const RELACE_12H = 12 * 60 * MIN;
+const TVAR_RELACE = /^[A-Za-z0-9_-]+={0,2}\.\d{13}\.[A-Za-z0-9_-]+={0,2}$/;
+
+/** Listy pro akce pod profilem: profily u1/u2, akce a1/a2 (Brno), u1 má ★ na a1. */
+function ssRelace_() {
+  const oznaceni = [OZNACENI_H, ['a1', 'oblibene', '1. 8. 2026', 'Koncert', 'Sál', 'u1']];
+  return fakeSpreadsheet(Object.assign(uzivateleListy_(), { AKCE: AKCE_LIST_T(), 'OZNAČENÍ': oznaceni }));
+}
+
+/** Kontext, který zachytává Logger.log (relace nesmí do logu). */
+function ctxRelace_(ss, volby = {}) {
+  const ctx = nactiRadar(Object.assign({ ss }, volby));
+  ctx.__logy = [];
+  ctx.Logger = { log: (...a) => ctx.__logy.push(a.map(String).join(' ')) };
+  return ctx;
+}
+
+/** Stav, který se nesmí změnit: všechny listy, Script Properties a cache. */
+function snimekStavu_(ctx, ss) {
+  const listy = {};
+  Object.keys(ss.__sheets).sort().forEach(n => { listy[n] = ss.__sheets[n].rows; });
+  return JSON.stringify({ listy, props: ctx.__props, cache: ctx.__cacheStore });
+}
+
+/** Tělo každé akce pod profilem; uzivatelId v těle zkouší podvrhnout profil u1. */
+const AKCE_S_RELACI = {
+  events: { profil: 'Brno', oznacene: true },
+  toggle: { id: 'a2', typ: 'oblibene' },
+  'toggle-misto': { misto: 'Galerie', obec: 'Brno' },
+  filtry: { filtry: { kategorie: 'podvrh' } },
+  'set-notifikace': { notifikace: { email: true } },
+  'vygenerovat-ntfy-tema': {},
+  najdi: { token: 'cokoli' },
+};
+
+/** Negativní případy: každý vrátí relaci, která nesmí projít (případně předtím změní stav). */
+const NEPLATNE_RELACE = {
+  'bez relace': () => undefined,
+  'null': () => null,
+  'prázdná': () => '',
+  'jen mezery': () => '   ',
+  'objekt místo řetězce': () => ({ relace: 'x' }),
+  'číslo místo řetězce': () => 12345,
+  'poškozená: jedna část': () => 'abc',
+  'poškozená: dvě části': (ctx, ss) => relaceTest_(ctx, ss, 'u1').split('.').slice(0, 2).join('.'),
+  'poškozená: čtyři části': (ctx, ss) => relaceTest_(ctx, ss, 'u1') + '.x',
+  'poškozená: ID není base64url': (ctx, ss) => '!!!.' + relaceTest_(ctx, ss, 'u1').split('.').slice(1).join('.'),
+  'poškozená: platnost není číslo': (ctx, ss) => { const c = relaceTest_(ctx, ss, 'u1').split('.'); return [c[0], 'zitra', c[2]].join('.'); },
+  'poškozená: bez podpisu': (ctx, ss) => { const c = relaceTest_(ctx, ss, 'u1').split('.'); return [c[0], c[1], ''].join('.'); },
+  'cizí: vydaná s jiným tajemstvím': (ctx, ss) => {
+    const jinde = nactiRadar({ ss, properties: { RELACE_TAJEMSTVI: 'jine-tajemstvi' } });
+    return relaceTest_(jinde, ss, 'u1');
+  },
+  'vypršelá (vydaná před 13 h)': (ctx, ss) => relaceTest_(ctx, ss, 'u1', Date.now() - 13 * 60 * MIN),
+  'podvržený podpis (změněný znak)': (ctx, ss) => {
+    const r0 = relaceTest_(ctx, ss, 'u1');
+    return r0.slice(0, -2) + (r0.slice(-2, -1) === 'A' ? 'B' : 'A') + r0.slice(-1);
+  },
+  'podvržené ID (u2 s podpisem u1)': (ctx, ss) => {
+    const c = relaceTest_(ctx, ss, 'u1').split('.');
+    return [relaceTest_(ctx, ss, 'u2').split('.')[0], c[1], c[2]].join('.');
+  },
+  'prodloužená platnost (podpis původní)': (ctx, ss) => {
+    const c = relaceTest_(ctx, ss, 'u1').split('.');
+    return [c[0], String(Number(c[1]) + RELACE_12H), c[2]].join('.');
+  },
+  'změněný PIN': (ctx, ss) => {
+    const r0 = relaceTest_(ctx, ss, 'u1');
+    ss.getSheetByName('UŽIVATELÉ').rows[1][2] = 'sul1$novyhash';
+    return r0;
+  },
+  'smazané tajemství': (ctx, ss) => {
+    const r0 = relaceTest_(ctx, ss, 'u1');
+    delete ctx.__props.RELACE_TAJEMSTVI;
+    return r0;
+  },
+  'smazaný profil': (ctx, ss) => {
+    const r0 = relaceTest_(ctx, ss, 'u1');
+    ss.getSheetByName('UŽIVATELÉ').rows.splice(1, 1);
+    return r0;
+  },
+};
+
+test('#99 routePost_: neplatná relace u každé akce pod profilem → relace „neplatna“, nic se nezapíše ani nepřečte za profil', () => {
+  for (const [akce, telo] of Object.entries(AKCE_S_RELACI)) {
+    for (const [pripad, vyrobit] of Object.entries(NEPLATNE_RELACE)) {
+      const ss = ssRelace_();
+      const ctx = ctxRelace_(ss);   // UrlFetchApp a MailApp jsou zakázané/zachycené: najdi dál nesmí
+      const relace = vyrobit(ctx, ss);
+      const pred = snimekStavu_(ctx, ss);
+      const odp = ctx.routePost_(Object.assign({ akce, relace, uzivatelId: 'u1' }, telo), ss);
+      const zprava = `${akce} / ${pripad}`;
+      assert.equal(odp.ok, false, zprava);
+      assert.equal(odp.relace, 'neplatna', zprava);
+      assert.match(odp.error, /přihlas se prosím znovu/, zprava);
+      assert.equal(odp.akce, undefined, zprava + ': žádná data');
+      assert.equal(snimekStavu_(ctx, ss), pred, zprava + ': stav beze změny');
+      assert.equal(ctx.__odeslaneEmaily.length, 0, zprava);
+      if (typeof relace === 'string' && relace.trim()) {
+        assert.ok(!JSON.stringify(odp).includes(relace), zprava + ': relace není v odpovědi');
+        assert.ok(!ctx.__logy.some(l => l.includes(relace)), zprava + ': relace není v logu');
+      }
+    }
+  }
+});
+
+test('#99 routePost_: seznam akcí pod profilem odpovídá skriptu (nová akce bez relace by tabulku obešla)', () => {
+  // AKCE_POD_PROFILEM je const (ve vm kontextu není vlastnost globálu): čte se ze zdroje.
+  const kod = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'apps-script', 'kulturni_radar.gs'), 'utf8');
+  const seznam = /const AKCE_POD_PROFILEM = \[([^\]]*)\]/.exec(kod)[1].match(/'[^']+'/g).map(x => x.slice(1, -1));
+  assert.deepEqual(seznam.sort(), Object.keys(AKCE_S_RELACI).sort());
+});
+
+test('#99 routePost_: profil se bere z relace, ne z uzivatelId v těle (relace u2, tělo u1 → zápis jen u u2)', () => {
+  const ss = ssRelace_();
+  const ctx = ctxRelace_(ss);
+  const relaceU2 = relaceTest_(ctx, ss, 'u2');
+  assert.equal(ctx.routePost_({ akce: 'toggle', relace: relaceU2, uzivatelId: 'u1', id: 'a2', typ: 'oblibene' }, ss).ok, true);
+  assert.equal(ctx.routePost_({ akce: 'filtry', relace: relaceU2, uzivatelId: 'u1', filtry: { kategorie: 'hudba' } }, ss).ok, true);
+  const oznaceni = ss.getSheetByName('OZNAČENÍ').rows.filter(x => x[0] === 'a2');
+  assert.equal(oznaceni.length, 1);
+  assert.equal(oznaceni[0][5], 'u2', 'označení patří profilu z relace');
+  const uzivatele = ss.getSheetByName('UŽIVATELÉ').rows;
+  assert.equal(uzivatele[1][3], '{"kategorie":"koncerty"}', 'filtry u1 nedotčené');
+  assert.equal(uzivatele[2][3], '{"kategorie":"hudba"}');
+});
+
+test('#99 routePost_ events: s relací vrací označení profilu z relace, uzivatelId v těle se ignoruje', () => {
+  const ss = ssRelace_();
+  const ctx = ctxRelace_(ss);
+  const u1 = ctx.routePost_({ akce: 'events', relace: relaceTest_(ctx, ss, 'u1'), profil: 'Brno', oznacene: true }, ss);
+  assert.equal(u1.ok, true);
+  shodneNapricRealmy(u1.akce.map(a => [a.id, a.oblibene]), [['a1', true]]);
+  const u2 = ctx.routePost_({ akce: 'events', relace: relaceTest_(ctx, ss, 'u2'), uzivatelId: 'u1', profil: 'Brno', oznacene: true }, ss);
+  assert.equal(u2.ok, true);
+  assert.equal(u2.akce.length, 0, 'u2 nemá označení a minulé akce bez označení se nevrací');
+});
+
+test('#99 doGet events: parametr uzivatel se ignoruje (cizí profil nedostane označení)', () => {
+  const zitra = pridatDny_(new Date(), 1);
+  const akce = [[], ['ev-1', czDatum_(zitra), '', '', 'Akce', 'Místo', 'Brno', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', 'Brno']];
+  const ss = fakeSpreadsheet(Object.assign(uzivateleListy_(), { AKCE: akce,
+    'OZNAČENÍ': [OZNACENI_H, ['ev-1', 'oblibene', '1. 12. 2026', 'Akce', 'Místo', 'u1']] }));
+  const ctx = ctxRelace_(ss);
+  const odp = JSON.parse(ctx.doGet({ parameter: { api: 'events', profil: 'Brno', uzivatel: 'u1', oznacene: '1' } }).getContent());
+  assert.equal(odp.ok, true);
+  assert.equal(odp.akce.length, 1, 'veřejná akce se vrací');
+  assert.equal(odp.akce[0].oblibene, false, 'bez relace žádná osobní označení');
+  // Kontrola, že fixture označení opravdu má: přes relaci u1 je ★ vidět.
+  const sRelaci = ctx.routePost_({ akce: 'events', relace: relaceTest_(ctx, ss, 'u1'), profil: 'Brno', oznacene: true }, ss);
+  assert.equal(sRelaci.akce[0].oblibene, true);
+});
+
+test('#99 doGet: GET ?api=run už neexistuje (neznámý endpoint, kontrola se nespustí)', () => {
+  const ctx = nactiRadar();   // UrlFetchApp a LockService zakázané: spuštění kontroly by test shodilo
+  const odp = JSON.parse(ctx.doGet({ parameter: { api: 'run', token: 'cokoli' } }).getContent());
+  assert.equal(odp.ok, false);
+  assert.match(odp.error, /Neznámý endpoint/);
+});
+
+test('#99 routePost_ kontakt: profil jen z platné relace, podvržené uzivatelId nebo neplatná relace → anonymní', () => {
+  const ss = ssRelace_();
+  const pripady = [
+    [{ uzivatelId: 'u1' }, '(anonymní)'],
+    [{ uzivatelId: 'u1', relace: 'podvrh.1.x' }, '(anonymní)'],
+    [{ uzivatelId: 'u1', relace: (ctx) => relaceTest_(ctx, ss, 'u2') }, 'u2'],
+  ];
+  for (const [extra, ocekavany] of pripady) {
+    const ctx = ctxRelace_(ss);
+    const telo = Object.assign({ akce: 'kontakt', jmeno: 'Host', zprava: 'Tip na akci.', email: '' }, extra);
+    if (typeof telo.relace === 'function') telo.relace = telo.relace(ctx);
+    const odp = ctx.routePost_(telo, ss);
+    assert.equal(odp.ok, true, 'kontakt funguje i bez přihlášení');
+    assert.equal(ctx.__odeslaneEmaily.length, 1);
+    assert.ok(ctx.__odeslaneEmaily[0].telo.includes('Uživatelský profil: ' + ocekavany), ocekavany);
+  }
+});
+
+test('#99 přihlášení PINem vydá relaci: tvar, platnost 12 h od přihlášení, ověří se na stejný profil', () => {
+  const ctx = nactiRadar();
+  const ss = ssSProfilem_(ctx);
+  const v = ctx.apiPrihlaseniUzivatele_(ss, 'vojta', '1234', T0);
+  assert.equal(v.ok, true);
+  assert.match(v.relace, TVAR_RELACE);
+  assert.equal(v.relacePlatnostDo, T0 + RELACE_12H);
+  assert.equal(v.relace.split('.')[1], String(T0 + RELACE_12H));
+  shodneNapricRealmy(ctx.overitRelaci_(ss, v.relace, T0 + MIN), { ok: true, uzivatelId: 'vojta' });
+  assert.ok(!JSON.stringify(v).includes('test-tajemstvi-relaci'), 'tajemství nejde ven');
+});
+
+test('#99 přihlášení bez úspěchu relaci nevydá (špatný PIN, zamčený profil, neexistující profil)', () => {
+  const ctx = nactiRadar();
+  const ss = ssSProfilem_(ctx);
+  const spatny = ctx.apiPrihlaseniUzivatele_(ss, 'vojta', '9999', T0);
+  assert.equal(spatny.ok, false);
+  assert.equal(spatny.relace, undefined);
+  for (let i = 0; i < 5; i++) ctx.apiPrihlaseniUzivatele_(ss, 'vojta', '9999', T0);
+  const zamceny = ctx.apiPrihlaseniUzivatele_(ss, 'vojta', '1234', T0 + MIN);
+  assert.equal(zamceny.ok, false, 'správný PIN během zámku neprojde');
+  assert.equal(zamceny.relace, undefined);
+  assert.equal(ctx.apiPrihlaseniUzivatele_(ss, 'nikdo', '1234', T0).relace, undefined);
+});
+
+test('#99 overitRelaci_: hranice platnosti (do konce 12 h ano, v okamžiku konce už ne, delší než 12 h ne)', () => {
+  const ss = ssRelace_();
+  const ctx = nactiRadar({ ss });
+  const relace = relaceTest_(ctx, ss, 'u1', T0);   // platí do T0 + 12 h
+  assert.equal(ctx.overitRelaci_(ss, relace, T0).ok, true, 'hned po vydání (platnost přesně 12 h dopředu)');
+  assert.equal(ctx.overitRelaci_(ss, relace, T0 + RELACE_12H - 1).ok, true, 'poslední milisekunda');
+  assert.equal(ctx.overitRelaci_(ss, relace, T0 + RELACE_12H).relace, 'neplatna', 'okamžik konce');
+  assert.equal(ctx.overitRelaci_(ss, relace, T0 - 1).relace, 'neplatna', 'platnost delší než 12 h od teď');
+});
+
+test('#99 tajemství relací: první přihlášení ho vytvoří pod zámkem, další ho jen čtou', () => {
+  const ctx = nactiRadar({ bezTajemstviRelace: true, zamek: true });
+  const ss = ssSProfilem_(ctx);
+  const prvni = ctx.apiPrihlaseniUzivatele_(ss, 'vojta', '1234', T0);
+  assert.equal(prvni.ok, true);
+  const tajemstvi = ctx.__props.RELACE_TAJEMSTVI;
+  assert.match(tajemstvi, /^[0-9a-f]{64}$/, '2× UUID bez pomlček');
+  shodneNapricRealmy(ctx.__zamek, { tryLock: [10000], uvolneno: 1 });
+  const druhe = ctx.apiPrihlaseniUzivatele_(ss, 'vojta', '1234', T0 + MIN);
+  assert.equal(druhe.ok, true);
+  assert.equal(ctx.__props.RELACE_TAJEMSTVI, tajemstvi, 'tajemství se nepřepíše');
+  assert.equal(ctx.__zamek.tryLock.length, 1, 'existující tajemství se bez zámku jen přečte');
+  assert.equal(ctx.overitRelaci_(ss, prvni.relace, T0 + MIN).ok, true, 'relace z prvního přihlášení dál platí');
+});
+
+test('#99 tajemství relací: když ho mezitím vytvořil souběžný login, použije se jeho (nepřepíše se)', () => {
+  const ctx = nactiRadar({ bezTajemstviRelace: true });
+  let uvolneno = 0;
+  ctx.LockService = { getScriptLock: () => ({
+    tryLock: () => { ctx.__props.RELACE_TAJEMSTVI = 'souběžné-tajemství'; return true; },
+    releaseLock: () => { uvolneno++; },
+  }) };
+  const ss = ssSProfilem_(ctx);
+  const v = ctx.apiPrihlaseniUzivatele_(ss, 'vojta', '1234', T0);
+  assert.equal(v.ok, true);
+  assert.equal(ctx.__props.RELACE_TAJEMSTVI, 'souběžné-tajemství');
+  assert.equal(uvolneno, 1, 'zámek se uvolní i při předčasném návratu');
+  assert.equal(ctx.overitRelaci_(ss, v.relace, T0).ok, true);
+});
+
+test('#99 tajemství relací: obsazený zámek → přihlášení selže bez relace a bez tajemství (fail-closed)', () => {
+  const ctx = nactiRadar({ bezTajemstviRelace: true, zamek: false });
+  const v = ctx.apiPrihlaseniUzivatele_(ssSProfilem_(ctx), 'vojta', '1234', T0);
+  assert.equal(v.ok, false);
+  assert.match(v.error, /nepodařilo/);
+  assert.equal(v.relace, undefined);
+  assert.equal(ctx.__props.RELACE_TAJEMSTVI, undefined);
+  assert.equal(ctx.__zamek.uvolneno, 0, 'nezískaný zámek se neuvolňuje');
+});
+
+test('#99 shodneRetezce_: shoda jen u stejného obsahu i délky, ne-řetězce nikdy', () => {
+  assert.equal(r.shodneRetezce_('abc', 'abc'), true);
+  assert.equal(r.shodneRetezce_('', ''), true);
+  assert.equal(r.shodneRetezce_('abc', 'abd'), false);
+  assert.equal(r.shodneRetezce_('abc', 'xbc'), false);
+  assert.equal(r.shodneRetezce_('abc', 'abcd'), false);
+  assert.equal(r.shodneRetezce_('abc', undefined), false);
+  assert.equal(r.shodneRetezce_(undefined, undefined), false);
+  assert.equal(r.shodneRetezce_(123, 123), false);
+});
+
+test('#99 vydatRelaci_: bez profilu nebo bez ID nic nevydá; podpis závisí na ID, platnosti i PIN hashi', () => {
+  const ctx = nactiRadar();
+  assert.equal(ctx.vydatRelaci_(null, T0), null);
+  assert.equal(ctx.vydatRelaci_({ id: '', pinHash: 'h' }, T0), null);
+  const podpis = (u, t) => ctx.vydatRelaci_(u, t).relace.split('.')[2];
+  const zaklad = podpis({ id: 'u1', pinHash: 'h' }, T0);
+  assert.notEqual(podpis({ id: 'u2', pinHash: 'h' }, T0), zaklad);
+  assert.notEqual(podpis({ id: 'u1', pinHash: 'h2' }, T0), zaklad);
+  assert.notEqual(podpis({ id: 'u1', pinHash: 'h' }, T0 + 1), zaklad);
+  assert.equal(podpis({ id: 'u1', pinHash: 'h' }, T0), zaklad, 'deterministický');
+  // ID s diakritikou projde tam i zpět (base64url v UTF-8).
+  const ss = fakeSpreadsheet({ 'UŽIVATELÉ': [UZIVATELE_H4, ['žluťoučký', 'Kůň', 's$h', '{}', '', '{}']] });
+  const ctx2 = nactiRadar({ ss });
+  shodneNapricRealmy(ctx2.overitRelaci_(ss, relaceTest_(ctx2, ss, 'žluťoučký')), { ok: true, uzivatelId: 'žluťoučký' });
 });

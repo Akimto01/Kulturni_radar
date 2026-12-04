@@ -155,11 +155,9 @@ Spuštění kontroly s neplatným tokenem je odmítnuto
     [Tags]    api
     [Documentation]    Testuje POUZE zamítací větev – platný token by spustil
     ...                skutečnou kontrolu (API kredit + cooldown), to do CI nepatří.
-    ...                GET varianta (?api=run) – POST přes redirect ztrácí tělo
-    ...                (requests mění POST→GET na 302, Apps Script echo vrací prázdno).
-    ${r}=    GET    ${BASE_URL}    params=api=run&token=spatny-token
-    Status Should Be    200    ${r}
-    ${j}=    Set Variable    ${r.json()}
+    ...                Od backendu v3.69 jen POST (`akce: run`); redirect na echo adresu
+    ...                se řeší ručně jako u loginu (viz „Poslat POST bez tajných hodnot“).
+    ${j}=    Poslat POST bez tajných hodnot    ${{ {'akce': 'run', 'token': 'spatny-token'} }}
     Should Not Be True    ${j}[ok]
     Should Contain    ${j}[error]    token
 
@@ -297,6 +295,25 @@ Načíst events profilu
     ${j}=    Set Variable    ${r.json()}
     Should Be True    ${j}[ok]    Events profilu „${profil}“ vrátily ok=false
     RETURN    ${j}
+
+Poslat POST bez tajných hodnot
+    [Documentation]    POST JSON těla na \${BASE_URL} (text/plain jako frontend) a vrátí JSON odpovědi.
+    ...    Redirect na echo adresu se řeší ručně (viz „Poslat login POST“); Location se
+    ...    nevypisuje, proto POST a redirect běží při Log Level NONE. Jen pro těla bez tajných
+    ...    hodnot a odpovědi bez osobních dat (zamítací větve).
+    [Arguments]    ${telo}
+    ${telo_json}=    Evaluate    json.dumps($telo)    modules=json
+    ${puvodni_uroven}=    Set Log Level    NONE
+    TRY
+        ${r}=    POST    ${BASE_URL}    data=${telo_json}    headers=${{{'Content-Type': 'text/plain;charset=utf-8'}}}
+        ...    allow_redirects=${FALSE}    expected_status=any    timeout=30
+        ${r}=    Dokončit redirect    ${r}
+    FINALLY
+        Set Log Level    ${puvodni_uroven}
+    END
+    Should Be Equal As Integers    ${r.status_code}    200
+    ...    POST: konečný stav ${r.status_code}, adresa se kvůli echo klíči nevypisuje
+    RETURN    ${r.json()}
 
 Poslat login POST
     [Documentation]    POST `akce: login` na \${BASE_URL} a vrátí zúžený slovník ok/error/id/jmeno

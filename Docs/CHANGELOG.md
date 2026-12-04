@@ -1,5 +1,11 @@
 # Changelog
 
+## Backend v3.69: relace po přihlášení PINem (#99, krok 2) – 4. 12. 2026
+- **Backend v3.69** (nenasazeno, nasazuje se společně s frontendem v kroku 3): po správném PINu vrací přihlášení podepsanou relaci s platností 12 h. Akce pod profilem (označení, místa, filtry, notifikace, ntfy téma, „Najít akce pro mě“) a čtení osobních označení berou profil jen z platné relace. Bez ní vrací `{ok: false, relace: 'neplatna'}` a frontend má uživatele poslat znovu na přihlášení. Změna PINu ukončí relace daného profilu. Osobní označení se čtou jen s relací (POST), spuštění kontroly z webu jen přes POST. Nepoužívané obslužné funkce staré vložené stránky odstraněny (seznam veřejných funkcí hlídá test). Kontaktní formulář přiřadí profil jen z platné relace, jinak je zpráva anonymní.
+- **Node testy** (backend 505 → 518): vydání relace a hranice platnosti, vytvoření tajemství pod zámkem (i souběžné a obsazený zámek), tabulka neplatných relací pro každou akci pod profilem (stav listů, vlastností i cache beze změny), profil z relace místo těla požadavku, `doGet` bez osobních označení, kontakt bez relace anonymní. Harness: stub HMAC-SHA256 a base64url. `vydatRelaci_` a `overitRelaci_` v kritické mutační sadě.
+- **RF:** test odmítnutí neplatného tokenu posílá POST (nové klíčové slovo „Poslat POST bez tajných hodnot“). Počty RF beze změny.
+- Docs: README (počty testů), POKRYTI (oblasti 6 a 7).
+
 ## Backend v3.68: /exec bez parametru api vrací jen odkaz na kulturniradar.cz (#99, krok 0) – 4. 12. 2026
 - **Backend v3.68** (`Index.html` beze změny): `doGet` bez parametru `api` vrací jen text „Kulturní radar běží na https://kulturniradar.cz“ (`text/plain`), žádnou HTML stránku. Appka běží jen na kulturniradar.cz, `/exec` slouží jako API. API endpointy (`?api=…` a POST) se nemění.
 - **Node testy** (backend 503 → 505): `doGet` bez `api` vrací text s odkazem bez HTML a skriptu (harness dostal stub `ContentService`, `HtmlService` je v něm zakázaný) a veřejné funkce skriptu odpovídají schválenému seznamu (nová veřejná funkce bez úpravy seznamu test shodí). Oba testy ověřené negativně: na kódu v3.67 a s přidanou veřejnou funkcí spadnou.
