@@ -177,9 +177,10 @@ tagům (mapa, kalendář, filtry, zápisy), s vlastním setupem každé suity.
   Jednotková data jsou přímo v testech (malé, čitelné vstupy).
 - **Co vzniká za běhu:** označení ★/✓/🏛 a nastavení notifikací testovacího
   profilu; vše se v testu nebo teardownu vrací do původního stavu.
-- **Výběr prostředí:** proměnné `RADAR_URL`, `RADAR_SITE_URL` a `RF_FRAME`
-  (statický web, nebo Apps Script v iframu) s výchozími hodnotami
-  v `resources.robot`.
+- **Výběr prostředí:** proměnné `RADAR_URL` (API na `/exec`) a `RADAR_SITE_URL`
+  (statický web, výchozí kulturniradar.cz, nebo náhled větve) s výchozími
+  hodnotami v `resources.robot`. Varianta Apps Script v iframu (`RF_FRAME`)
+  zanikla 4. 12. 2026 (backend v3.68, #99).
 - **Timeouty:** čekání na server v proměnných `CEKANI_ZAPIS`,
   `CEKANI_PRIHLASENI` a `CEKANI_NAVIGACE`; výchozí hodnoty platí lokálně, CI je
   zvyšuje přes `--variable` (Apps Script v CI odpovídá pomaleji; hodnoty pro CI
@@ -482,3 +483,4 @@ skript na serveru už proběhl, proto se opakují jen čtení a idempotentní z�
 | 20. 11. 2026 | Kontrola úniku tajných hodnot je jeden sdílený skript `.github/scripts/kontrola-uniku.sh` (#46), volaný z `rf-tests.yml` i `publikovat-report.yml`; dřív dvě kopie, které se musely udržovat shodné. Samotest (`--test`, negativní zkoušky na vymyšlených reportech) běží v `node-tests.yml` |
 | 20. 11. 2026 | C1: týdenní `rf-tests.yml` pouští navíc smoke frontendu přes Apps Script iframe (`RF_FRAME`, `RADAR_SITE_URL` = `/exec`, `--include smoke --exclude krehky`, 4 testy, report `vysledky/frontend-iframe` jen v artefaktu); riziko R5 je pokryté v CI (#42) |
 | 30. 11. 2026 | C3: revize tagu `krehky` podle 6 běhů (dávka 10 #34), tag odebrán všem 12 testům, pojistka `krehky_bez_pricin` 12 → 0; iframe smoke vybírá `--include smoke --exclude mapaORkalendar` (stejné 4 testy) |
+| 4. 12. 2026 | C1: krok „Frontend smoke přes Apps Script iframe“ v `rf-tests.yml` zrušen a proměnná `RF_FRAME` (`${FRAME}`) odstraněna z RF sady: `/exec` od backendu v3.68 appku nevrací, jen API (#99) |

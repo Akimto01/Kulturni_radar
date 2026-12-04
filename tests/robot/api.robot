@@ -61,9 +61,7 @@ Nasazená verze frontendu odpovídá repu
     ...    `git push`, nezávisle na backendu. Porovná verzi z komentáře na
     ...    začátku `Index.html` v repu s komentářem na ${SITE_URL}. Při
     ...    nesouladu Cloudflare pravděpodobně ještě nenasadil poslední push
-    ...    (po pushi počkat, viz SKILL.md sekce 5). Jen pro statickou doménu:
-    ...    u Apps Script iframe (FRAME) je HTML zabalené, test se přeskočí.
-    Skip If    '${FRAME}' != ''    Verze frontendu se čte jen ze statické domény (FRAME je nastavené).
+    ...    (po pushi počkat, viz SKILL.md sekce 5).
     ${zdroj}=    Get File    ${CURDIR}/../../apps-script/Index.html
     ${verze_repo}=    Přečíst verzi frontendu z textu    ${zdroj}    Index.html v repu
     TRY

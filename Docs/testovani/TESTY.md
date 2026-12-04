@@ -44,7 +44,7 @@ profily a 1 vyhrazený testovací profil `rf-test`. Veřejně dostupná na
 | Položka | Popis | Nasazení |
 |---|---|---|
 | `apps-script/kulturni_radar.gs` | Jediný backend (187 funkcí k 28. 10. 2026): data v Google Sheetu, triggery, AI volání, notifikace, JSON API | `clasp deploy` → Apps Script `/exec` |
-| `apps-script/Index.html` | Frontend v jednom souboru, dvě prostředí (Apps Script iframe a statický web) | `git push` → Cloudflare Pages `kulturniradar.cz` |
+| `apps-script/Index.html` | Frontend v jednom souboru, od backendu v3.68 jen statický web (`/exec` vrací jen API) | `git push` → Cloudflare Pages `kulturniradar.cz` |
 | `cloudflare-worker/email-webhook.js` | Přeposílání mailů z `info@` a webhook do appky | `wrangler deploy` |
 
 **Externí závislosti:** Anthropic API s web search, Open-Meteo / met.no
@@ -77,7 +77,10 @@ vzdělávací projekt, mít možnost ji později dostat na další platformy
 přátelům, kteří ji mohou vyzkoušet. A v neposlední řadě vlastní adresa
 vypadá líp než dlouhá adresa `script.google.com/macros/s/…/exec`.
 
-Obě prostředí se pro testy podstatně liší. Apps Script z bezpečnostních
+Do 3. 12. 2026 běžela appka v obou prostředích a ta se pro testy podstatně
+lišila. Od backendu v3.68 (4. 12. 2026, #99) vrací `/exec` bez parametru
+`api` jen text s odkazem na kulturniradar.cz a appka běží jen na statickém
+webu; popis níže zůstává jako historie. Apps Script z bezpečnostních
 důvodů nikdy nevrátí stránku přímo, ale vloží ji do sandboxu na jiné
 doméně, ve dvou vnořených iframech:
 
@@ -96,7 +99,7 @@ Co z toho plyne pro testování:
 
 | Vlastnost platformy | Dopad na testy | Kde v plánu |
 |---|---|---|
-| Appka v Apps Scriptu žije o dva iframy hlouběji | Selektory mají předponu `${FRAME}` (proměnná prostředí `RF_FRAME`, výchozí prázdná). Prázdná = statický web, s hodnotou `id=sandboxFrame >>> id=userHtmlFrame >>>` = Apps Script. Jedna sada tak běží proti oběma prostředím bez úprav | 4.4, 4.9 |
+| Appka v Apps Scriptu žila o dva iframy hlouběji (do 3. 12. 2026) | Selektory měly předponu `${FRAME}` (proměnná prostředí `RF_FRAME`), jedna sada tak běžela proti oběma prostředím. Od v3.68 iframe varianta není, předpona zmizela | 4.4, 4.9 |
 | Sandbox mění chování appky, nejen umístění v DOM | Chyby se mohou projevit jen v jednom prostředí, např. odhlášení 7. 8. vedlo v iframu k prázdné stránce | R5 |
 | Dva nezávislé nasazovací kanály; `clasp push` jen nahraje kód, novou verzi nasazení vytvoří až `clasp deploy -i` | Testy „Nasazená verze odpovídá repu“ a „Nasazená verze frontendu odpovídá repu“ porovnávají verzi backendu a frontendu s repem | R2 |
 | Každý požadavek spouští skript na straně Googlu (běžně 1,4–2,9 s), pod opakovanou zátěží zpomaluje | Plná RF sada neběží opakovaně ani při každém push; bez automatického výkonnostního testu s pevným prahem | 4.7, 4.8, 8 |
@@ -122,7 +125,7 @@ defektů ([DEFEKTY.md](../kvalita/DEFEKTY.md)), proto jsou na konci.
 | R2 | Produkce běží na jiné verzi než repo | Vysoký – opravy „jsou nasazené“, ale neběží | `clasp deploy` bez `-i` (8. 8.) | API „Nasazená verze odpovídá repu“ (backend), „Nasazená verze frontendu odpovídá repu“ |
 | R3 | Ztráta nebo poškození uživatelských označení ★/✓/🏛 | Střední | Zaseknutá hvězda u `rf-test` (21. 8.) | RF zápisové testy s ověřením reloadem |
 | R4 | Nedoručené notifikace | Střední – systém „neumí selhat potichu“ jen pokud kanál funguje | – | Node unit (sestavení zpráv), API živost ntfy, watchdog |
-| R5 | Rozbití jednoho ze dvou prostředí (iframe vs. statický web) | Střední | Odhlášení v sandboxovaném iframu → prázdná stránka (7. 8.) | RF s volitelným `FRAME`, Node testy `sestavFetchPozadavek_` |
+| R5 | Rozbití jednoho ze dvou prostředí (iframe vs. statický web; od v3.68 jen statický web) | Nízký | Odhlášení v sandboxovaném iframu → prázdná stránka (7. 8.) | Node testy `sestavFetchPozadavek_` a `doGet` bez `api` (žádná HTML stránka) |
 | R6 | Zbytečně utracený API kredit | Střední – přímé náklady | – | Testy záměrně nespouštějí placené akce; zamítnutí neplatného tokenu |
 | R7 | Zneužití kontaktního formuláře nebo webhooku | Nízký až střední | – | RF cooldown formuláře, API neplatný token, testy workeru |
 | R8 | Rozbité rozvržení na mobilu nebo desktopu | Nízký | Redesign v3.39–3.45 | RF responzivní pásma, mobilní viewport; zbytek ručně |
@@ -183,8 +186,9 @@ prochází společně za zhruba 1 s, testy workeru běží v samostatné sadě.
 - Dělba mezi vrstvami: logika se vytahuje do čistých funkcí testovaných
   v Node, RF ověřuje jen tenký DOM wrapper. Příklad: `sestavPopupDataMapy_`
   (5 Node testů) vs. `sestavPopupMapy_` (2 RF testy), v3.56.
-- Frontend RF umí dva cíle: statický web (výchozí) a Apps Script přes
-  frame-piercing prefix `id=sandboxFrame >>> id=userHtmlFrame >>>`.
+- Frontend RF míří na statický web (výchozí kulturniradar.cz, případně náhled
+  větve Cloudflare Pages). Druhý cíl, Apps Script přes frame-piercing prefix,
+  zanikl s backendem v3.68 (#99).
 
 Pyramida má pořád široký základ: jednotkových testů je řádově víc než testů
 v Robot Frameworku (přesné počty jsou v README). E2E testů je ale i tak
@@ -230,7 +234,7 @@ samostatného monitoringu.
 - Závislosti: `tests/robot/requirements.txt` (pinované verze: RF 7.5,
   RequestsLibrary 0.9.7, Browser 20.6.0), `rfbrowser init chromium`, Node 22.
 - Konfigurace přes proměnné prostředí: `RADAR_URL`, `RADAR_SITE_URL`,
-  `RF_FRAME`, `RF_TEST_USER_ID`, `RF_TEST_PIN`, `NTFY_TOPIC`.
+  `RF_TEST_USER_ID`, `RF_TEST_PIN`, `NTFY_TOPIC`.
 
 **Tajné hodnoty** (PIN testovacího profilu, tokeny, ntfy téma) nejsou
 v repu nikdy: lokálně jsou v proměnných prostředí, v CI v GitHub Secrets.
@@ -355,10 +359,10 @@ reálném projektu.
 Zpětně se ukázalo, že volba sedí i technicky. Nejvíc se to projevilo na
 třech věcech, které tenhle projekt konkrétně potřebuje:
 
-- **Frame-piercing.** Apps Script varianta appky běží ve dvou vnořených
-  iframech. Browser Library je projde jedním prefixem
-  `id=sandboxFrame >>> id=userHtmlFrame >>>` a stejné testy tak běží proti
-  oběma prostředím. Se SeleniumLibrary bych musel před akcemi přepínat
+- **Frame-piercing.** Apps Script varianta appky běžela do 3. 12. 2026 ve
+  dvou vnořených iframech. Browser Library je prošla jedním prefixem
+  `id=sandboxFrame >>> id=userHtmlFrame >>>` a stejné testy tak běžely proti
+  oběma prostředím (od backendu v3.68 už jen statický web). Se SeleniumLibrary bych musel před akcemi přepínat
   kontext přes `Select Frame` a zase zpátky.
 - **Čekání.** Appka načítá data asynchronně a mapa čeká na Leaflet z CDN.
   Browser Library na prvky čeká sama, explicitní čekání řeším jen tam, kde

@@ -6407,3 +6407,69 @@ test('#72 updateMista: prompt obsahuje známá místa profilu s ID a limit 20', 
   assert.match(text, /- old-vida: VIDA! science centrum \(Brno\)/);
   assert.match(text, /Odevzdej max 20 /);
 });
+
+// ---------------------------------------------------------------------------
+// v3.68 (#99, krok 0): /exec bez parametru api nevrací HTML stránku a veřejné
+// funkce skriptu (bez _ na konci) jsou jen ty ze schváleného seznamu.
+// ---------------------------------------------------------------------------
+
+/** Schválený seznam veřejných funkcí. Nová veřejná funkce = vědomé rozhodnutí:
+ *  doplnit ji sem ve stejném commitu, jinak test spadne. Pomocné funkce končí _. */
+const SCHVALENE_VEREJNE_FUNKCE = [
+  'doGet', 'doPost',
+  'apiMeta', 'apiEvents', 'apiPlaces', 'apiSpustKontrolu', 'apiToggle', 'apiToggleMisto',
+  'apiPrihlaseniUzivatele', 'apiSeznamUzivatelu', 'apiSetFiltry', 'apiSetNotifikace',
+  'apiVygenerovatNtfyTema', 'apiKontakt', 'apiNajdiProUzivatele',
+  'onOpen', 'migraceUzivatelskeProfily', 'menuRunNow', 'testNtfy', 'setupTriggers',
+  'onEditInstallable', 'dailyCheck', 'markPastEvents', 'odemknoutVsechnyProfily',
+  'sendUserNotifications', 'doplnitSouradniceZpetne', 'prepocitatPocasi',
+  'zpracovatSledovanaMesta', 'updateMista', 'runSelfTest', 'watchdogDailyCheck',
+  'weeklyDigest', 'weekendDigest',
+];
+
+/** Veřejné funkce nejvyšší úrovně ze zdrojového textu: deklarace `function x(`
+ *  i přiřazení funkce do const/let/var (`const x = (…) =>`, `= function`). */
+function verejneFunkceZeZdroje_(kod) {
+  const jmena = new Set();
+  const vzory = [
+    /^(?:async\s+)?function\s*\*?\s*([A-Za-z0-9_$]+)\s*\(/gm,
+    /^(?:const|let|var)\s+([A-Za-z0-9_$]+)\s*=\s*(?:async\s*)?(?:function\b|\([^)]*\)\s*=>|[A-Za-z0-9_$]+\s*=>)/gm,
+  ];
+  for (const vzor of vzory) {
+    for (const m of kod.matchAll(vzor)) jmena.add(m[1]);
+  }
+  return [...jmena].filter(j => !j.endsWith('_')).sort();
+}
+
+test('#99 veřejné funkce skriptu odpovídají schválenému seznamu (nová veřejná funkce bez úpravy seznamu test shodí)', () => {
+  const kod = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'apps-script', 'kulturni_radar.gs'), 'utf8');
+  const nalezene = verejneFunkceZeZdroje_(kod);
+  const schvalene = [...SCHVALENE_VEREJNE_FUNKCE].sort();
+  const navic = nalezene.filter(j => !schvalene.includes(j));
+  const chybi = schvalene.filter(j => !nalezene.includes(j));
+  assert.deepEqual(navic, [], 'Veřejná funkce mimo schválený seznam (přejmenuj s _ na konci, nebo vědomě doplň seznam): ' + navic.join(', '));
+  assert.deepEqual(chybi, [], 'Schválený seznam obsahuje funkci, která už neexistuje: ' + chybi.join(', '));
+  // Seznam sedí i na načtený skript (ne jen na regex nad textem).
+  const ctx = nactiRadar();
+  for (const j of schvalene) assert.equal(typeof ctx[j], 'function', j + ' není funkce');
+  // Pojistka samotného hledání: zachytí deklaraci i přiřazení, pomocné s _ vynechá.
+  assert.deepEqual(verejneFunkceZeZdroje_('function a(x) {}\nconst b = (y) => y;\nlet c = function () {};\nvar d = z => z;\nfunction e_() {}\nconst F = 3;\n  function vnorena() {}'),
+    ['a', 'b', 'c', 'd']);
+});
+
+test('#99 doGet bez parametru api vrací text s odkazem na kulturniradar.cz, ne HTML stránku (HtmlService se nevolá)', () => {
+  const ctx = nactiRadar();   // HtmlService je v harnessu zakázaný: dotek by test shodil
+  for (const e of [undefined, {}, { parameter: {} }, { parameter: { api: '' } }]) {
+    const vystup = ctx.doGet(e);
+    const text = vystup.getContent();
+    assert.equal(vystup.getMimeType(), 'TEXT');
+    assert.match(text, /https:\/\/kulturniradar\.cz/);
+    assert.doesNotMatch(text, /google\.script/);
+    assert.doesNotMatch(text, /<script/i);
+    assert.doesNotMatch(text, /</, 'žádné HTML značky');
+  }
+  // API větev zůstává JSON (neznámý endpoint vrátí chybu, nepotřebuje tabulku).
+  const api = ctx.doGet({ parameter: { api: 'neexistuje' } });
+  assert.equal(api.getMimeType(), 'JSON');
+  assert.equal(JSON.parse(api.getContent()).ok, false);
+});

@@ -11,19 +11,21 @@
 ```
 
 - **`kulturni_radar.gs`** — jediný backend. Běží jako Apps Script webová appka
-  (`/exec`) i jako čistě JSON API pro statický frontend (viz níže). Vlastní
-  data v Google Sheetu, triggery, AI volání, notifikace.
-- **`Index.html`** — jeden soubor, dvě prostředí. Nasazuje se beze změny jak
-  do Apps Scriptu (kde `doGet` bez parametru `api` vrátí přímo tuhle stránku),
-  tak jako statický web na **`kulturniradar.cz`** (Cloudflare Pages, napojené
-  na privátní GitHub repo). Most mezi nimi je funkce `gsr()`: uvnitř Apps
-  Scriptu volá nativní `google.script.run`, mimo něj (`JE_V_APPS_SCRIPTU ===
-  false`) přeloží stejné volání na `fetch()` proti pevné `EXEC_URL`
+  (`/exec`), od v3.68 (4. 12. 2026, #99) jen jako JSON API pro frontend na
+  kulturniradar.cz: bez parametru `api` vrací `/exec` jen krátký text s odkazem
+  na kulturniradar.cz, žádnou HTML stránku. Vlastní data v Google Sheetu,
+  triggery, AI volání, notifikace.
+- **`Index.html`** – frontend, běží jako statický web na **`kulturniradar.cz`**
+  (Cloudflare Pages, napojené na GitHub repo). Volání serveru jdou přes funkci
+  `gsr()`, která je přeloží na `fetch()` proti pevné `EXEC_URL`
   (`sestavFetchPozadavek_`) — POST pro vše, co nese PIN/token (nepatří do
-  URL), GET pro čtení. Appka tedy má **dva nezávislé nasazovací kanály**:
-  `git push` aktualizuje statický `kulturniradar.cz`, `clasp deploy`
-  (nebo ruční „Nová verze“) aktualizuje `/exec` — je snadné nasadit jen
-  jeden a zapomenout na druhý.
+  URL), GET pro čtení. Do v3.68 se stejný soubor zobrazoval i přímo na `/exec`
+  a `gsr()` tam volal nativní `google.script.run`; tahle větev
+  (`JE_V_APPS_SCRIPTU`) je od v3.68 mrtvý kód a odstraní se v dalším kroku #99.
+  Appka má **dva nezávislé nasazovací kanály**: `git push` aktualizuje
+  frontend na `kulturniradar.cz`, `clasp deploy` (nebo ruční „Nová verze“)
+  aktualizuje backend API na `/exec` – je snadné nasadit jen jeden a
+  zapomenout na druhý.
 - **`cloudflare-worker/email-webhook.js`** — samostatně nasazovaný Cloudflare
   Worker (`npx wrangler deploy`, mimo `clasp`/Apps Script). Nahrazuje prosté
   Email Routing přeposílání pro `info@kulturniradar.cz`: mail forwarduje dál

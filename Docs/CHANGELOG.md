@@ -1,5 +1,11 @@
 # Changelog
 
+## Backend v3.68: /exec bez parametru api vrací jen odkaz na kulturniradar.cz (#99, krok 0) – 4. 12. 2026
+- **Backend v3.68** (`Index.html` beze změny): `doGet` bez parametru `api` vrací jen text „Kulturní radar běží na https://kulturniradar.cz“ (`text/plain`), žádnou HTML stránku. Appka běží jen na kulturniradar.cz, `/exec` slouží jako API. API endpointy (`?api=…` a POST) se nemění.
+- **Node testy** (backend 503 → 505): `doGet` bez `api` vrací text s odkazem bez HTML a skriptu (harness dostal stub `ContentService`, `HtmlService` je v něm zakázaný) a veřejné funkce skriptu odpovídají schválenému seznamu (nová veřejná funkce bez úpravy seznamu test shodí). Oba testy ověřené negativně: na kódu v3.67 a s přidanou veřejnou funkcí spadnou.
+- **RF a CI:** krok „Frontend smoke přes Apps Script iframe“ v `rf-tests.yml` zrušen, proměnná `FRAME` (`RF_FRAME`) odstraněna z RF sady (předpona selektorů ve `frontend.robot`, přeskočení v testu verze frontendu v `api.robot`). Počty RF beze změny (dry run 67), lint na baseline, pojistka architektury beze změny.
+- Docs: README (počty testů), ARCHITEKTURA-APLIKACE, TESTY, POKRYTI (R2, R5), ARCHITEKTURA-TESTU, BACKLOG (rozšíření iframe smoke zrušeno).
+
 ## Android TWA: otisk podpisového klíče Google Play v Digital Asset Links (#80, bod 5) – 2. 12. 2026
 - **`assetlinks.json`:** do `sha256_cert_fingerprints` přibyl otisk podpisového klíče aplikace od Googlu (Play App Signing, `2A:26:…:B1:B2`) za otisk klíče pro nahrávání. Instalace z Google Play se tak otevře na celou obrazovku, ručně instalované APK dál funguje s upload klíčem.
 - AAB 1 (1) nahrané do interního testování, Play App Signing aktivní. Beze změny aplikace. Docs: PROVOZ.md (Android (TWA), oba otisky a kde najít Googlův).

@@ -1,8 +1,8 @@
 /**
  * KULTURNÍ RADAR – automatizace (Apps Script)
  * ============================================
- * Verze: 3.67 (29. 11. 2026) – samotest a návrh duplicit (najdiDuplicity_) používají pojistku série jeAkceVSerii_ jako párování při zápisu: konkrétní akce v sérii se se sérií nehlásí jako duplicita
- * (předchozí: 3.66 – aliasy velkých akcí: list ALIASY (klíčová slova → jednotný název) sjednotí varianty názvu jedné akce před párováním, termín řádku se nepřepisuje (BACKLOG, Cíl 3))
+ * Verze: 3.68 (4. 12. 2026) – /exec bez parametru api vrací jen text s odkazem na kulturniradar.cz, žádnou HTML stránku (#99, krok 0)
+ * (předchozí: 3.67 – samotest a návrh duplicit (najdiDuplicity_) používají pojistku série jeAkceVSerii_ jako párování při zápisu)
  *
  * Co skript dělá:
  *  - Mimořádná kontrola: instalovatelný onEdit trigger hlídá KRITÉRIA!B11.
@@ -77,7 +77,7 @@ const COL_Y = 25;        // Profil lokality
  *  pole ani neposílá do apiEvents_ (ten čte přesně AKCE_COLS sloupců). */
 const COL_Z = 26;
 
-const VERZE = '3.67';       // jediný zdroj pravdy – hlásí se v ?api=meta
+const VERZE = '3.68';       // jediný zdroj pravdy – hlásí se v ?api=meta
 // v3.47: Sonnet 5.5 pro VŠECHNY běhy. Sonnet 4.6 je legacy a dražší ($3/$15
 // vs. $2/$10 za MTok). Haiku pro denní kontrolu (v3.27) ukončen: v září 25
 // z 30 běhů vrátilo 0 akcí, v říjnu 10 z 26 (viz CHANGELOG v3.47).
@@ -193,8 +193,12 @@ const REPORT_PLACES_TOOL = {
 // WEB APP – doGet / doPost
 // ---------------------------------------------------------------------------
 
+/** v3.68 (#99): text, který /exec vrátí bez parametru api. Appka běží jen na
+ *  kulturniradar.cz; /exec je čisté API a HTML stránku záměrně nevrací. */
+const EXEC_BEZ_API_TEXT = 'Kulturní radar běží na https://kulturniradar.cz';
+
 /**
- * GET /exec              → HTML aplikace
+ * GET /exec              → text s odkazem na kulturniradar.cz (v3.68, #99: žádná HTML stránka)
  * GET /exec?api=events   → JSON akce
  * GET /exec?api=places   → JSON stálá místa
  * GET /exec?api=meta     → profily, kategorie, poslední kontroly
@@ -205,10 +209,9 @@ function doGet(e) {
   const uzivatelId = (e && e.parameter && e.parameter.uzivatel) || '';
 
   if (!api) {
-    return HtmlService
-      .createHtmlOutputFromFile('Index')
-      .setTitle('Kulturní radar')
-      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+    return ContentService
+      .createTextOutput(EXEC_BEZ_API_TEXT)
+      .setMimeType(ContentService.MimeType.TEXT);
   }
 
   let data;
@@ -506,6 +509,9 @@ function readMetaApi_(ss) {
 
 // ---------------------------------------------------------------------------
 // WRAPPER FUNKCE pro google.script.run (volané z Index.html)
+// v3.68 (#99): /exec už HTML stránku nevrací, takže tyhle wrappery nikdo
+// nevolá; zbývající úklid (wrappery, větev JE_V_APPS_SCRIPTU v Index.html)
+// patří k dalším krokům #99.
 // ---------------------------------------------------------------------------
 
 function apiMeta()              { return readMetaApi_(SpreadsheetApp.getActiveSpreadsheet()); }

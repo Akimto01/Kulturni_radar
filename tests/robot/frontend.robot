@@ -2,13 +2,9 @@
 Documentation     E2E testy frontendu Kulturního radaru (Browser Library / Playwright).
 ...
 ...               Příprava (jednou):  rfbrowser init chromium
-...               Spuštění (výchozí cíl – statická doména, žádný iframe):
+...               Spuštění (cíl je statická doména, od backendu v3.68 jediné místo,
+...               kde appka běží; /exec vrací jen API):
 ...               robot tests/robot/frontend.robot
-...
-...               Spuštění proti Apps Scriptu (sandboxovaný iframe, frame-piercing
-...               prefix nutný – viz FRAME v resources.robot):
-...               robot --variable SITE_URL:https://script.google.com/macros/s/.../exec ^
-...               --variable FRAME:"id=sandboxFrame >>> id=userHtmlFrame >>>" tests/robot/frontend.robot
 Library           Browser
 Library           RequestsLibrary
 Resource          resources.robot
@@ -95,10 +91,10 @@ Hlavička zobrazuje název KULTURNÍ RADAR, výběr profilu a tlačítko kontrol
     [Documentation]    Dávka 9 (AUDIT-SOULADU-TESTU): dřív `Get Element`, který jen
     ...    vrátí prvek a nic netvrdí. Teď se na viditelnost prvků čeká a tlačítko
     ...    `#fab` musí mít text „Spustit kontrolu“.
-    Get Text    ${FRAME} header h1    contains    KULTURNÍ RADAR
-    Wait For Elements State    ${FRAME} \#profil-select    visible    timeout=5s
-    Wait For Elements State    ${FRAME} \#fab    visible    timeout=5s
-    Get Text    ${FRAME} \#fab    contains    Spustit kontrolu
+    Get Text    header h1    contains    KULTURNÍ RADAR
+    Wait For Elements State    \#profil-select    visible    timeout=5s
+    Wait For Elements State    \#fab    visible    timeout=5s
+    Get Text    \#fab    contains    Spustit kontrolu
 
 Přihlašovací obrazovka nabízí dlaždice profilů k výběru
     [Tags]    smoke
@@ -107,12 +103,12 @@ Přihlašovací obrazovka nabízí dlaždice profilů k výběru
     ...    počáteční stav bez ovlivnění přihlášení sdílené stránky.
     [Teardown]    Close Page
     New Page    ${SITE_URL}
-    Wait For Elements State    ${FRAME} header h1    visible    timeout=20s
-    Click    ${FRAME} \#uzivatel-badge
-    Wait For Elements State    ${FRAME} \#login-dlazdice .dlazdice-uzivatel >> nth=0    visible    timeout=${CEKANI_PRIHLASENI}
-    ${pocet}=    Get Element Count    ${FRAME} \#login-dlazdice .dlazdice-uzivatel
+    Wait For Elements State    header h1    visible    timeout=20s
+    Click    \#uzivatel-badge
+    Wait For Elements State    \#login-dlazdice .dlazdice-uzivatel >> nth=0    visible    timeout=${CEKANI_PRIHLASENI}
+    ${pocet}=    Get Element Count    \#login-dlazdice .dlazdice-uzivatel
     Should Be True    ${pocet} >= 1    Má se nabídnout aspoň jeden uživatelský profil
-    ${existuje}=    Get Element Count    ${FRAME} .dlazdice-uzivatel[data-uzivatel-id="${RF_TEST_USER_ID}"]
+    ${existuje}=    Get Element Count    .dlazdice-uzivatel[data-uzivatel-id="${RF_TEST_USER_ID}"]
     Should Be Equal As Integers    ${existuje}    1
     ...    msg=Testovací profil RF_TEST_USER_ID se mezi dlaždicemi nenašel – je založený v UŽIVATELÍCH (a nastavil Suite Setup příznak testovacích profilů)?
 
@@ -125,10 +121,10 @@ Testovací profil je bez příznaku na přihlašovací obrazovce skrytý (vlastn
     [Teardown]    Close Context    CURRENT
     New Context    viewport={'width': 1280, 'height': 900}
     New Page    ${SITE_URL}
-    Wait For Elements State    ${FRAME} header h1    visible    timeout=20s
-    Click    ${FRAME} \#uzivatel-badge
-    Wait For Elements State    ${FRAME} \#login-dlazdice .dlazdice-uzivatel >> nth=0    visible    timeout=${CEKANI_PRIHLASENI}
-    ${testovaci}=    Get Element Count    ${FRAME} .dlazdice-uzivatel[data-uzivatel-id^="rf-"]
+    Wait For Elements State    header h1    visible    timeout=20s
+    Click    \#uzivatel-badge
+    Wait For Elements State    \#login-dlazdice .dlazdice-uzivatel >> nth=0    visible    timeout=${CEKANI_PRIHLASENI}
+    ${testovaci}=    Get Element Count    .dlazdice-uzivatel[data-uzivatel-id^="rf-"]
     Should Be Equal As Integers    ${testovaci}    0
     ...    msg=Testovací profil je vidět i bez příznaku kr_testovaci_profily – veřejná přihlašovací obrazovka ho nemá ukazovat
 
@@ -146,27 +142,27 @@ Přepnutí na město s diakritikou načte jeho akce (regrese v3.65)
     ...    Když žádné město s diakritikou podle API data nemá, test se
     ...    přeskočí (Skip If, stav dat); selže, jen když město data má
     ...    a appka je nezobrazí.
-    ${puvodni}=    Get Property    ${FRAME} \#profil-select    value
-    ${diakritika}=    Evaluate JavaScript    ${FRAME} \#profil-select
+    ${puvodni}=    Get Property    \#profil-select    value
+    ${diakritika}=    Evaluate JavaScript    \#profil-select
     ...    (el) => [...el.options].filter(o => /[^\x00-\x7F]/.test(o.value) && !o.text.includes('nikdy neprohledáno') && o.value !== el.value).map(o => o.value)
-    ${prazdny}=    Evaluate JavaScript    ${FRAME} \#profil-select
+    ${prazdny}=    Evaluate JavaScript    \#profil-select
     ...    (el) => { const o = [...el.options].find(o => o.text.includes('nikdy neprohledáno') && o.value !== el.value); return o ? o.value : ''; }
     Skip If    not $diakritika or '${prazdny}' == ''
     ...    Chybí prohledané město s diakritikou nebo město „nikdy neprohledáno“ – test nemá co ověřit.
     ${mesto}=    První město s daty podle API    ${diakritika}
     Skip If    not $mesto
     ...    Žádné prohledané město s diakritikou (${diakritika}) dnes podle API nemá viditelné akce ani stálá místa – stav dat, ne chyba appky.
-    Select Options By    ${FRAME} \#profil-select    value    ${prazdny}
-    Wait For Elements State    ${FRAME} \#status[data-stav="neprohledano"]    visible    timeout=15s
-    Select Options By    ${FRAME} \#profil-select    value    ${mesto}
-    Wait For Elements State    ${FRAME} :is(.karta, .misto-karta) >> nth=0    visible    timeout=15s
+    Select Options By    \#profil-select    value    ${prazdny}
+    Wait For Elements State    \#status[data-stav="neprohledano"]    visible    timeout=15s
+    Select Options By    \#profil-select    value    ${mesto}
+    Wait For Elements State    :is(.karta, .misto-karta) >> nth=0    visible    timeout=15s
     ...    message=Město ${mesto} má podle API akce nebo stálá místa, ale appka žádné neukázala – vrátilo se dvojité kódování profilu?
     # Návrat na původní profil (navazující testy s ním počítají), opět přes
     # prázdné město, ať je návrat pozorovatelný.
-    Select Options By    ${FRAME} \#profil-select    value    ${prazdny}
-    Wait For Elements State    ${FRAME} \#status[data-stav="neprohledano"]    visible    timeout=15s
-    Select Options By    ${FRAME} \#profil-select    value    ${puvodni}
-    Wait For Elements State    ${FRAME} .karta >> nth=0    visible    timeout=15s
+    Select Options By    \#profil-select    value    ${prazdny}
+    Wait For Elements State    \#status[data-stav="neprohledano"]    visible    timeout=15s
+    Select Options By    \#profil-select    value    ${puvodni}
+    Wait For Elements State    .karta >> nth=0    visible    timeout=15s
 
 Anonymní režim: appka funguje bez přihlášení a ★ vyžádá login (vlastní stránka)
     [Tags]    ui
@@ -177,18 +173,18 @@ Anonymní režim: appka funguje bez přihlášení a ★ vyžádá login (vlastn
     ...    přihlášení" a appka zůstává funkční.
     [Teardown]    Close Page
     New Page    ${SITE_URL}
-    Wait For Elements State    ${FRAME} header h1    visible    timeout=20s
-    Wait For Elements State    ${FRAME} .karta >> nth=0    visible    timeout=20s
-    ${overlay_na_startu}=    Get Element Count    ${FRAME} \#login-overlay:not(.skryto)
+    Wait For Elements State    header h1    visible    timeout=20s
+    Wait For Elements State    .karta >> nth=0    visible    timeout=20s
+    ${overlay_na_startu}=    Get Element Count    \#login-overlay:not(.skryto)
     Should Be Equal As Integers    ${overlay_na_startu}    0
     ...    msg=Appka má startovat anonymně – login overlay NESMÍ být na startu viditelný
-    Click    ${FRAME} .karta >> nth=0 >> .ikona-oznaceni.hvezda
-    Wait For Elements State    ${FRAME} \#login-overlay:not(.skryto)    visible    timeout=10s
-    ${duvod}=    Get Text    ${FRAME} \#login-duvod
+    Click    .karta >> nth=0 >> .ikona-oznaceni.hvezda
+    Wait For Elements State    \#login-overlay:not(.skryto)    visible    timeout=10s
+    ${duvod}=    Get Text    \#login-duvod
     Should Contain    ${duvod}    přihlas    msg=Overlay má vysvětlit, PROČ se objevil (hláška s výzvou k přihlášení)
-    Click    ${FRAME} \#login-pokracovat-bez
-    Wait For Elements State    ${FRAME} \#login-overlay    hidden    timeout=5s
-    Wait For Elements State    ${FRAME} .karta >> nth=0    visible    timeout=5s
+    Click    \#login-pokracovat-bez
+    Wait For Elements State    \#login-overlay    hidden    timeout=5s
+    Wait For Elements State    .karta >> nth=0    visible    timeout=5s
 
 Špatný PIN zobrazí chybu a nepřihlásí (vlastní stránka)
     [Tags]    ui
@@ -198,17 +194,17 @@ Anonymní režim: appka funguje bez přihlášení a ★ vyžádá login (vlastn
     ...    ne jen klientská. v3.14: overlay se otevírá badgem.
     [Teardown]    Close Page
     New Page    ${SITE_URL}
-    Wait For Elements State    ${FRAME} header h1    visible    timeout=20s
-    Click    ${FRAME} \#uzivatel-badge
-    Wait For Elements State    ${FRAME} \#login-dlazdice .dlazdice-uzivatel >> nth=0    visible    timeout=${CEKANI_PRIHLASENI}
-    Click    ${FRAME} .dlazdice-uzivatel[data-uzivatel-id="${RF_TEST_USER_ID}"]
-    Wait For Elements State    ${FRAME} \#login-pin-sekce.zobrazit    visible    timeout=5s
-    Fill Text    ${FRAME} \#login-pin    0000000
-    Click    ${FRAME} \#login-potvrdit
-    Wait For Elements State    ${FRAME} \#login-chyba    visible    timeout=10s
-    ${chyba}=    Get Text    ${FRAME} \#login-chyba
+    Wait For Elements State    header h1    visible    timeout=20s
+    Click    \#uzivatel-badge
+    Wait For Elements State    \#login-dlazdice .dlazdice-uzivatel >> nth=0    visible    timeout=${CEKANI_PRIHLASENI}
+    Click    .dlazdice-uzivatel[data-uzivatel-id="${RF_TEST_USER_ID}"]
+    Wait For Elements State    \#login-pin-sekce.zobrazit    visible    timeout=5s
+    Fill Text    \#login-pin    0000000
+    Click    \#login-potvrdit
+    Wait For Elements State    \#login-chyba    visible    timeout=10s
+    ${chyba}=    Get Text    \#login-chyba
     Should Not Be Empty    ${chyba}
-    ${stale_prihlasovaci}=    Get Element Count    ${FRAME} \#login-overlay:not(.skryto)
+    ${stale_prihlasovaci}=    Get Element Count    \#login-overlay:not(.skryto)
     Should Be Equal As Integers    ${stale_prihlasovaci}    1
     ...    msg=Po špatném PINu appka NESMÍ přihlásit – overlay musí zůstat viditelný
 
@@ -220,16 +216,16 @@ Odhlášení vrátí appku do anonymního režimu (vlastní stránka)
     ...    viditelné, badge zpět na "Přihlásit se"), žádný vynucený login.
     [Teardown]    Close Page
     New Page    ${SITE_URL}
-    Wait For Elements State    ${FRAME} header h1    visible    timeout=20s
+    Wait For Elements State    header h1    visible    timeout=20s
     Přihlásit se do radaru    ${RF_TEST_USER_ID}    ${RF_TEST_PIN}
-    Click    ${FRAME} \#uzivatel-badge
-    Wait For Elements State    ${FRAME} \#filtry-dialog.open    visible    timeout=5s
-    Click    ${FRAME} \#filtry-odhlasit
-    Wait For Elements State    ${FRAME} .karta >> nth=0    visible    timeout=15s
-    ${overlay}=    Get Element Count    ${FRAME} \#login-overlay:not(.skryto)
+    Click    \#uzivatel-badge
+    Wait For Elements State    \#filtry-dialog.open    visible    timeout=5s
+    Click    \#filtry-odhlasit
+    Wait For Elements State    .karta >> nth=0    visible    timeout=15s
+    ${overlay}=    Get Element Count    \#login-overlay:not(.skryto)
     Should Be Equal As Integers    ${overlay}    0
     ...    msg=Po odhlášení má appka zůstat funkční anonymně, ne vynucovat login
-    ${badge}=    Get Text    ${FRAME} \#uzivatel-badge
+    ${badge}=    Get Text    \#uzivatel-badge
     Should Contain    ${badge}    Přihlásit    msg=Badge se má vrátit na "Přihlásit se"
 
 Profil: dialog obsahuje osobní filtry a tlačítko Najít akce pro mě (bez spuštění)
@@ -238,16 +234,16 @@ Profil: dialog obsahuje osobní filtry a tlačítko Najít akce pro mě (bez spu
     ...    na "Najít akce pro mě", protože by to spustilo skutečné (placené)
     ...    AI hledání. Stejný princip jako u FABu níž. v3.33 (krok E): i prvky
     ...    sekce Notifikace.
-    Click    ${FRAME} \#uzivatel-badge
-    Wait For Elements State    ${FRAME} \#filtry-dialog.open    visible    timeout=5s
-    Get Element    ${FRAME} \#filtry-kategorie
-    Get Element    ${FRAME} \#filtry-dojezd
-    Get Element    ${FRAME} \#filtry-hledat
-    Get Element    ${FRAME} \#notif-kanal-email
-    Get Element    ${FRAME} \#notif-kanal-ntfy
-    Get Element    ${FRAME} \#notif-frekvence
-    Click    ${FRAME} \#filtry-zavrit
-    Wait For Elements State    ${FRAME} \#filtry-dialog.open    detached    timeout=5s
+    Click    \#uzivatel-badge
+    Wait For Elements State    \#filtry-dialog.open    visible    timeout=5s
+    Get Element    \#filtry-kategorie
+    Get Element    \#filtry-dojezd
+    Get Element    \#filtry-hledat
+    Get Element    \#notif-kanal-email
+    Get Element    \#notif-kanal-ntfy
+    Get Element    \#notif-frekvence
+    Click    \#filtry-zavrit
+    Wait For Elements State    \#filtry-dialog.open    detached    timeout=5s
 
 Notifikace: zaškrtnutí kanálu ukáže/schová příslušnou oblast (bez uložení)
     [Tags]    notifikace
@@ -255,49 +251,49 @@ Notifikace: zaškrtnutí kanálu ukáže/schová příslušnou oblast (bez ulož
     ...    (prekreslitNotifOblasti_), žádné volání serveru – bezpečné bez
     ...    ohledu na produkční data, nezávisle na stavu, ve kterém dialog
     ...    otevřením zastihne (jiný test mohl kanál nechat zaškrtnutý).
-    Click    ${FRAME} \#uzivatel-badge
-    Wait For Elements State    ${FRAME} \#filtry-dialog.open    visible    timeout=5s
-    ${stav_email}=    Get Checkbox State    ${FRAME} \#notif-kanal-email
-    IF    ${stav_email}    Click    ${FRAME} \#notif-kanal-email
-    ${stav_ntfy}=    Get Checkbox State    ${FRAME} \#notif-kanal-ntfy
-    IF    ${stav_ntfy}    Click    ${FRAME} \#notif-kanal-ntfy
-    Wait For Elements State    ${FRAME} \#notif-email-oblast    hidden    timeout=3s
-    Wait For Elements State    ${FRAME} \#notif-ntfy-oblast    hidden    timeout=3s
+    Click    \#uzivatel-badge
+    Wait For Elements State    \#filtry-dialog.open    visible    timeout=5s
+    ${stav_email}=    Get Checkbox State    \#notif-kanal-email
+    IF    ${stav_email}    Click    \#notif-kanal-email
+    ${stav_ntfy}=    Get Checkbox State    \#notif-kanal-ntfy
+    IF    ${stav_ntfy}    Click    \#notif-kanal-ntfy
+    Wait For Elements State    \#notif-email-oblast    hidden    timeout=3s
+    Wait For Elements State    \#notif-ntfy-oblast    hidden    timeout=3s
 
-    Click    ${FRAME} \#notif-kanal-ntfy
-    Wait For Elements State    ${FRAME} \#notif-ntfy-oblast    visible    timeout=3s
-    Click    ${FRAME} \#notif-kanal-ntfy
-    Wait For Elements State    ${FRAME} \#notif-ntfy-oblast    hidden    timeout=3s
+    Click    \#notif-kanal-ntfy
+    Wait For Elements State    \#notif-ntfy-oblast    visible    timeout=3s
+    Click    \#notif-kanal-ntfy
+    Wait For Elements State    \#notif-ntfy-oblast    hidden    timeout=3s
 
-    Click    ${FRAME} \#notif-kanal-email
-    Wait For Elements State    ${FRAME} \#notif-email-oblast    visible    timeout=3s
-    Click    ${FRAME} \#notif-kanal-email
-    Wait For Elements State    ${FRAME} \#notif-email-oblast    hidden    timeout=3s
-    Click    ${FRAME} \#filtry-zavrit
-    Wait For Elements State    ${FRAME} \#filtry-dialog.open    detached    timeout=5s
+    Click    \#notif-kanal-email
+    Wait For Elements State    \#notif-email-oblast    visible    timeout=3s
+    Click    \#notif-kanal-email
+    Wait For Elements State    \#notif-email-oblast    hidden    timeout=3s
+    Click    \#filtry-zavrit
+    Wait For Elements State    \#filtry-dialog.open    detached    timeout=5s
 
 Notifikace: neplatný stav (e-mail zaškrtnutý bez adresy) zobrazí inline chybu, dialog zůstane otevřený
     [Tags]    notifikace
     [Documentation]    v3.33 (krok E): validovatNotifikaceKlient_ musí odchytit
     ...    chybu PŘED voláním serveru – žádný zápis do produkčních dat,
     ...    bezpečné spustit kdykoli.
-    Click    ${FRAME} \#uzivatel-badge
-    Wait For Elements State    ${FRAME} \#filtry-dialog.open    visible    timeout=5s
-    ${stav_ntfy}=    Get Checkbox State    ${FRAME} \#notif-kanal-ntfy
-    IF    ${stav_ntfy}    Click    ${FRAME} \#notif-kanal-ntfy
-    ${stav_email}=    Get Checkbox State    ${FRAME} \#notif-kanal-email
-    IF    not ${stav_email}    Click    ${FRAME} \#notif-kanal-email
-    Fill Text    ${FRAME} \#notif-email    neplatna-adresa
-    Click    ${FRAME} \#filtry-ulozit
-    Wait For Elements State    ${FRAME} \#filtry-chyba    visible    timeout=3s
-    ${chyba}=    Get Text    ${FRAME} \#filtry-chyba
+    Click    \#uzivatel-badge
+    Wait For Elements State    \#filtry-dialog.open    visible    timeout=5s
+    ${stav_ntfy}=    Get Checkbox State    \#notif-kanal-ntfy
+    IF    ${stav_ntfy}    Click    \#notif-kanal-ntfy
+    ${stav_email}=    Get Checkbox State    \#notif-kanal-email
+    IF    not ${stav_email}    Click    \#notif-kanal-email
+    Fill Text    \#notif-email    neplatna-adresa
+    Click    \#filtry-ulozit
+    Wait For Elements State    \#filtry-chyba    visible    timeout=3s
+    ${chyba}=    Get Text    \#filtry-chyba
     Should Contain    ${chyba}    e-mailovou adresu
-    ${stale_otevreny}=    Get Element Count    ${FRAME} \#filtry-dialog.open
+    ${stale_otevreny}=    Get Element Count    \#filtry-dialog.open
     Should Be Equal As Integers    ${stale_otevreny}    1
     ...    msg=Po neplatném stavu má dialog zůstat otevřený, ne se tvářit jako úspěch
-    Click    ${FRAME} \#notif-kanal-email
-    Click    ${FRAME} \#filtry-zavrit
-    Wait For Elements State    ${FRAME} \#filtry-dialog.open    detached    timeout=5s
+    Click    \#notif-kanal-email
+    Click    \#filtry-zavrit
+    Wait For Elements State    \#filtry-dialog.open    detached    timeout=5s
 
 Notifikace: vygenerování ntfy tématu, uložení a znovunačtení po přihlášení (plný cyklus s návratem)
     [Tags]    notifikace    zapis
@@ -310,11 +306,11 @@ Notifikace: vygenerování ntfy tématu, uložení a znovunačtení po přihlá�
     ...    stránku do výchozího stavu a vypne kanál ntfy na serveru, ať
     ...    pád uprostřed cyklu nezanechá zapnutý kanál s tématem.
     [Teardown]    Vrátit notifikace testovacího profilu po selhání
-    Click    ${FRAME} \#uzivatel-badge
-    Wait For Elements State    ${FRAME} \#filtry-dialog.open    visible    timeout=5s
+    Click    \#uzivatel-badge
+    Wait For Elements State    \#filtry-dialog.open    visible    timeout=5s
 
-    ${stav_ntfy}=    Get Checkbox State    ${FRAME} \#notif-kanal-ntfy
-    IF    not ${stav_ntfy}    Click    ${FRAME} \#notif-kanal-ntfy
+    ${stav_ntfy}=    Get Checkbox State    \#notif-kanal-ntfy
+    IF    not ${stav_ntfy}    Click    \#notif-kanal-ntfy
 
     # v3.33 RF fix (21. 8. 2026): účet může už mít téma z dřívějška
     # (kanál vypnutí téma nemaže, viz apiVygenerovatNtfyTema_) – test
@@ -327,14 +323,14 @@ Notifikace: vygenerování ntfy tématu, uložení a znovunačtení po přihlá�
     # přes $proměnnou, ne ${proměnnou}, ať se hodnota nedostane do textu podmínky.
     ${puvodni_uroven}=    Set Log Level    NONE
     TRY
-        ${ma_tema}=    Get Style    ${FRAME} \#notif-ntfy-s-tematem    display
+        ${ma_tema}=    Get Style    \#notif-ntfy-s-tematem    display
         IF    $ma_tema != 'none'
-            ${odkaz_pred}=    Get Attribute    ${FRAME} \#notif-ntfy-odkaz    href
-            Click    ${FRAME} \#notif-ntfy-rotovat
+            ${odkaz_pred}=    Get Attribute    \#notif-ntfy-odkaz    href
+            Click    \#notif-ntfy-rotovat
         ELSE
             ${odkaz_pred}=    Set Variable    ${EMPTY}
-            Wait For Elements State    ${FRAME} \#notif-ntfy-bez-tematu    visible    timeout=3s
-            Click    ${FRAME} \#notif-ntfy-generovat
+            Wait For Elements State    \#notif-ntfy-bez-tematu    visible    timeout=3s
+            Click    \#notif-ntfy-generovat
         END
     # v3.33 RF fix (21. 8. 2026): oba tlačítka se disablují/re-enablují
     # SPOLEČNĚ v témže try/finally (viz vygenerovatNtfyTema_ v Index.html),
@@ -346,9 +342,9 @@ Notifikace: vygenerování ntfy tématu, uložení a znovunačtení po přihlá�
     # test tak mohl projít i s ještě neproběhlým voláním na serveru
     # (přesně tohle způsobilo rozdílnou hodnotu tématu mezi RF logem
     # a ručním ověřením v Sheetu 21. 8. 2026).
-        Wait For Elements State    ${FRAME} \#notif-ntfy-rotovat:not([disabled])    visible    timeout=${CEKANI_ZAPIS}
-        Wait For Elements State    ${FRAME} \#notif-ntfy-s-tematem    visible    timeout=${CEKANI_ZAPIS}
-        ${odkaz}=    Get Attribute    ${FRAME} \#notif-ntfy-odkaz    href
+        Wait For Elements State    \#notif-ntfy-rotovat:not([disabled])    visible    timeout=${CEKANI_ZAPIS}
+        Wait For Elements State    \#notif-ntfy-s-tematem    visible    timeout=${CEKANI_ZAPIS}
+        ${odkaz}=    Get Attribute    \#notif-ntfy-odkaz    href
         ${tvar_ok}=    Evaluate    $odkaz.startswith('https://ntfy.sh/radar-')
         ${rotovano}=    Evaluate    $odkaz_pred == '' or $odkaz != $odkaz_pred
     FINALLY
@@ -359,28 +355,28 @@ Notifikace: vygenerování ntfy tématu, uložení a znovunačtení po přihlá�
     Should Be True    ${rotovano}
     ...    msg=Rotace měla vygenerovat NOVÉ téma, ne zachovat staré (hodnoty se kvůli tajnosti nevypisují)
 
-    Click    ${FRAME} \#filtry-ulozit
-    Wait For Elements State    ${FRAME} \#filtry-dialog.open    detached    timeout=${CEKANI_ZAPIS}
+    Click    \#filtry-ulozit
+    Wait For Elements State    \#filtry-dialog.open    detached    timeout=${CEKANI_ZAPIS}
 
     # Reload + nové přihlášení – ověří, že se stav skutečně načetl ZE SERVERU
     # (apiPrihlaseniUzivatele_ → notifikace → sestavPrihlasenehoUzivatele_),
     # ne jen z JS proměnné přežívající z předchozího kroku.
     Reload
-    Wait For Elements State    ${FRAME} header h1    visible    timeout=20s
+    Wait For Elements State    header h1    visible    timeout=20s
     Přihlásit se do radaru    ${RF_TEST_USER_ID}    ${RF_TEST_PIN}
-    Wait For Elements State    ${FRAME} .karta >> nth=0    visible    timeout=20s
-    Click    ${FRAME} \#uzivatel-badge
-    Wait For Elements State    ${FRAME} \#filtry-dialog.open    visible    timeout=5s
-    ${stav_po_loginu}=    Get Checkbox State    ${FRAME} \#notif-kanal-ntfy
+    Wait For Elements State    .karta >> nth=0    visible    timeout=20s
+    Click    \#uzivatel-badge
+    Wait For Elements State    \#filtry-dialog.open    visible    timeout=5s
+    ${stav_po_loginu}=    Get Checkbox State    \#notif-kanal-ntfy
     Should Be True    ${stav_po_loginu}
     ...    msg=Po znovupřihlášení má být kanál ntfy zaškrtnutý podle uloženého stavu ze serveru
-    Wait For Elements State    ${FRAME} \#notif-ntfy-s-tematem    visible    timeout=5s
+    Wait For Elements State    \#notif-ntfy-s-tematem    visible    timeout=5s
 
     # Návrat do původního (vypnutého) stavu, ať test nenechá testovací
     # profil trvale se zapnutými notifikacemi.
-    Click    ${FRAME} \#notif-kanal-ntfy
-    Click    ${FRAME} \#filtry-ulozit
-    Wait For Elements State    ${FRAME} \#filtry-dialog.open    detached    timeout=${CEKANI_ZAPIS}
+    Click    \#notif-kanal-ntfy
+    Click    \#filtry-ulozit
+    Wait For Elements State    \#filtry-dialog.open    detached    timeout=${CEKANI_ZAPIS}
 
 Přepínač profilů nabízí všechny profily z meta API
     [Tags]    ui
@@ -391,8 +387,8 @@ Přepínač profilů nabízí všechny profily z meta API
     ${meta}=    Načíst meta z API
     ${ocekavane}=    Evaluate    sorted(p['profil'] for p in $meta['profily'])
     Should Not Be Empty    ${ocekavane}    Meta nevrací žádný profil
-    Wait For Elements State    ${FRAME} \#profil-select option >> nth=0    attached    timeout=15s
-    ${volby}=    Evaluate JavaScript    ${FRAME} \#profil-select
+    Wait For Elements State    \#profil-select option >> nth=0    attached    timeout=15s
+    ${volby}=    Evaluate JavaScript    \#profil-select
     ...    (el) => [...el.options].map(o => o.value).sort()
     Should Be Equal    ${{ list($volby) }}    ${ocekavane}
     ...    msg=Volby přepínače profilů se neshodují s profily z ?api=meta
@@ -416,21 +412,21 @@ Opakované přepnutí profilu v dropdownu nerozbije appku (regrese v3.12)
     ...    („nikdy neprohledáno“), takže každý přechod je pozorovatelný
     ...    (0 karet ↔ karty) a čeká na dokončení načtení: kdyby se bug
     ...    vrátil, druhé a další přepnutí by timeoutovalo.
-    ${puvodni}=    Get Property    ${FRAME} \#profil-select    value
-    ${prazdny}=    Evaluate JavaScript    ${FRAME} \#profil-select
+    ${puvodni}=    Get Property    \#profil-select    value
+    ${prazdny}=    Evaluate JavaScript    \#profil-select
     ...    (el) => { const o = [...el.options].find(o => o.text.includes('nikdy neprohledáno') && o.value !== el.value); return o ? o.value : ''; }
     Skip If    '${prazdny}' == ''
     ...    Žádné město „nikdy neprohledáno“ k dispozici – test nemá co ověřit v tomto běhu.
     FOR    ${i}    IN RANGE    2
-        Select Options By    ${FRAME} \#profil-select    value    ${prazdny}
-        Wait For Elements State    ${FRAME} \#status[data-stav="neprohledano"]    visible    timeout=15s
-        ${karet}=    Get Element Count    ${FRAME} .karta
+        Select Options By    \#profil-select    value    ${prazdny}
+        Wait For Elements State    \#status[data-stav="neprohledano"]    visible    timeout=15s
+        ${karet}=    Get Element Count    .karta
         Should Be Equal As Integers    ${karet}    0
         ...    msg=Po přepnutí na město bez akcí zůstaly na stránce karty (${karet}) – nepřekreslilo se?
         # Návrat na původní profil (navazující testy s ním počítají) –
         # z 0 karet zpět na karty = skutečné nové načtení.
-        Select Options By    ${FRAME} \#profil-select    value    ${puvodni}
-        Wait For Elements State    ${FRAME} .karta >> nth=0    visible    timeout=15s
+        Select Options By    \#profil-select    value    ${puvodni}
+        Wait For Elements State    .karta >> nth=0    visible    timeout=15s
     END
 
 Kategorie chipy odpovídají kategoriím z meta API a mají data-kat
@@ -439,8 +435,8 @@ Kategorie chipy odpovídají kategoriím z meta API a mají data-kat
     ...    se i chipy typů míst). Teď se v `#kat-chips` čeká na chip „Vše“ a seznam
     ...    `data-kat` musí být „Vše“ plus přesně kategorie z `?api=meta` ve stejném pořadí.
     ${meta}=    Načíst meta z API
-    Wait For Elements State    ${FRAME} \#kat-chips .chip[data-kat="Vše"]    visible    timeout=15s
-    ${chipy}=    Evaluate JavaScript    ${FRAME} \#kat-chips
+    Wait For Elements State    \#kat-chips .chip[data-kat="Vše"]    visible    timeout=15s
+    ${chipy}=    Evaluate JavaScript    \#kat-chips
     ...    (el) => [...el.querySelectorAll('.chip')].map(c => c.dataset.kat)
     ${ocekavane}=    Evaluate    ['Vše'] + list($meta['kategorie'])
     Should Be Equal    ${{ list($chipy) }}    ${ocekavane}
@@ -452,14 +448,14 @@ Karty akcí se načetly a hlavičky dnů jsou česká data
     ...                den-hlavicka nesmí být „46156“ ani „FRI AUG 07…“.
     ...                Od v3.3 frontendu je povolena i jediná nedatumová
     ...                hlavička: sekce „Probíhá / dlouhodobé“.
-    Wait For Elements State    ${FRAME} .karta >> nth=0    visible    timeout=15s
-    ${karty}=    Get Element Count    ${FRAME} .karta
+    Wait For Elements State    .karta >> nth=0    visible    timeout=15s
+    ${karty}=    Get Element Count    .karta
     Should Be True    ${karty} >= 1
     # v3.13→oprava: .den-hlavicka se používá i pro hlavičky TYPŮ stálých míst
     # (renderMista, zobrazují se jen když má profil 2+ typů – proto test dlouho
     # procházel a spadl až s příchodem druhého typu „aquapark" v Brně).
     # :not() vyloučí hlavičky uvnitř #mista-sekce, zůstanou jen denní hlavičky akcí.
-    ${hlavicky}=    Get Elements    ${FRAME} .den-hlavicka:not(#mista-sekce .den-hlavicka)
+    ${hlavicky}=    Get Elements    .den-hlavicka:not(#mista-sekce .den-hlavicka)
     FOR    ${h}    IN    @{hlavicky}
         ${text}=    Get Text    ${h}
         # Get Text vrací text po CSS text-transform (uppercase) → srovnávat necitlivě
@@ -477,7 +473,7 @@ Dlouhodobé akce nevytvářejí hlavičky s minulým datem
     ...                „Probíhá / dlouhodobé“, která je vždy úplně první —
     ...                žádná datumová hlavička nesmí být starší než dnešek.
     # v3.13→oprava: vyloučit hlavičky typů stálých míst – viz test výš.
-    ${hlavicky}=    Get Elements    ${FRAME} .den-hlavicka:not(#mista-sekce .den-hlavicka)
+    ${hlavicky}=    Get Elements    .den-hlavicka:not(#mista-sekce .den-hlavicka)
     ${i}=    Set Variable    ${0}
     FOR    ${h}    IN    @{hlavicky}
         ${text}=    Get Text    ${h}
@@ -501,14 +497,14 @@ Filtr kategorie omezí karty a Vše je vrátí
     ...    žádné koncerty.
     ${kategorie}=    Kategorie ve filtru
     Skip If    not $kategorie    V datech profilu není žádná kategorie – test nemá co ověřit v tomto běhu.
-    ${vsech}=    Get Element Count    ${FRAME} .karta
-    Click    ${FRAME} \#kat-chips .chip[data-kat="${kategorie}[0]"]
-    Wait For Elements State    ${FRAME} .karta >> nth=0    visible    timeout=5s
-    ${filtrovanych}=    Get Element Count    ${FRAME} .karta
+    ${vsech}=    Get Element Count    .karta
+    Click    \#kat-chips .chip[data-kat="${kategorie}[0]"]
+    Wait For Elements State    .karta >> nth=0    visible    timeout=5s
+    ${filtrovanych}=    Get Element Count    .karta
     Should Be True    ${vsech} >= ${filtrovanych} >= 1
     ...    Kategorie ${kategorie}[0] je mezi chipy, má mít aspoň jednu kartu a nejvýš ${vsech} (je ${filtrovanych})
-    Click    ${FRAME} \#kat-chips .chip[data-kat="Vše"]
-    ${zpet}=    Get Element Count    ${FRAME} .karta
+    Click    \#kat-chips .chip[data-kat="Vše"]
+    ${zpet}=    Get Element Count    .karta
     Should Be Equal As Integers    ${zpet}    ${vsech}
 
 Druhá úroveň filtru (podkategorie) se zobrazí a zase skryje podle hlavní kategorie
@@ -523,14 +519,14 @@ Druhá úroveň filtru (podkategorie) se zobrazí a zase skryje podle hlavní ka
     ...    návratu na "Vše"). Kategorie se bere z chipů (`data-kat`).
     ${kategorie}=    Kategorie ve filtru
     Skip If    not $kategorie    V datech profilu není žádná kategorie – test nemá co ověřit v tomto běhu.
-    Click    ${FRAME} \#kat-chips .chip[data-kat="Vše"]
-    Get Element Count    ${FRAME} \#podkat-chips .chip    ==    0
+    Click    \#kat-chips .chip[data-kat="Vše"]
+    Get Element Count    \#podkat-chips .chip    ==    0
     ...    message=Bez vybrané hlavní kategorie žádné podkategorie-chipy
-    Click    ${FRAME} \#kat-chips .chip[data-kat="${kategorie}[0]"]
-    Wait For Elements State    ${FRAME} .karta >> nth=0    visible    timeout=5s
-    Click    ${FRAME} \#kat-chips .chip[data-kat="Vše"]
-    Wait For Elements State    ${FRAME} .karta >> nth=0    visible    timeout=5s
-    Get Element Count    ${FRAME} \#podkat-chips .chip    ==    0
+    Click    \#kat-chips .chip[data-kat="${kategorie}[0]"]
+    Wait For Elements State    .karta >> nth=0    visible    timeout=5s
+    Click    \#kat-chips .chip[data-kat="Vše"]
+    Wait For Elements State    .karta >> nth=0    visible    timeout=5s
+    Get Element Count    \#podkat-chips .chip    ==    0
     ...    message=Po návratu na Vše se podkategorie-chipy zase vyprázdní
 
 Klik na podkategorii-chip skutečně zúží seznam karet
@@ -554,22 +550,22 @@ Klik na podkategorii-chip skutečně zúží seznam karet
         ${dvojice}=    Najít dvojici kategorie a podkategorie podle dat    ${kategorie}
         Skip If    not $dvojice
         ...    Žádná podkategorie dnes podle data-podkat nepokrývá jen část karet své kategorie – stav dat, test nemá co ověřit.
-        VAR    ${chip}=    ${FRAME} \#podkat-chips .chip[data-kat="${dvojice}[podkat]"]
+        VAR    ${chip}=    \#podkat-chips .chip[data-kat="${dvojice}[podkat]"]
         Click    ${chip}
         Wait For Elements State    ${chip}.active    visible    timeout=5s
-        Get Element Count    ${FRAME} .karta    ==    ${dvojice}[ocekavany]
+        Get Element Count    .karta    ==    ${dvojice}[ocekavany]
         ...    message=Podkategorie ${dvojice}[podkat] v kategorii ${dvojice}[kat] má podle data-podkat ${dvojice}[ocekavany] karet z ${dvojice}[pocet_kategorie], filtr ukázal jiný počet
         Click    ${chip}
         Wait For Elements State    ${chip}.active    detached    timeout=5s
-        Get Element Count    ${FRAME} .karta    ==    ${dvojice}[pocet_kategorie]
+        Get Element Count    .karta    ==    ${dvojice}[pocet_kategorie]
         ...    message=Druhý klik (toggle off podkategorie ${dvojice}[podkat]) se měl vrátit na ${dvojice}[pocet_kategorie] karet kategorie ${dvojice}[kat]
     FINALLY
         # Úklid i při SKIPu a pádu: zapnuté podkategorie vypnout (ukládají se
         # do localStorage profilu) a filtr kategorií zpět na „Vše“.
-        Evaluate JavaScript    ${FRAME} \#podkat-chips
+        Evaluate JavaScript    \#podkat-chips
         ...    (el) => el.querySelectorAll('.chip.active').forEach((c) => c.click())
-        Click    ${FRAME} \#kat-chips .chip[data-kat="Vše"]
-        Wait For Elements State    ${FRAME} .karta >> nth=0    visible    timeout=5s
+        Click    \#kat-chips .chip[data-kat="Vše"]
+        Wait For Elements State    .karta >> nth=0    visible    timeout=5s
     END
 
 Každá karta stálého místa nese klíč data-misto
@@ -577,10 +573,10 @@ Každá karta stálého místa nese klíč data-misto
     [Documentation]    v3.64: každá karta stálého místa nese data-misto
     ...    („název|obec“, audit selektorů D), ať jde konkrétní místo vybrat
     ...    strukturálně, ne podle textu nebo pořadí.
-    Wait For Elements State    ${FRAME} \#mista-sekce .misto-karta >> nth=0    visible    timeout=15s
-    ${mist}=    Get Element Count    ${FRAME} .misto-karta
+    Wait For Elements State    \#mista-sekce .misto-karta >> nth=0    visible    timeout=15s
+    ${mist}=    Get Element Count    .misto-karta
     Should Be True    ${mist} >= 1
-    ${bez_klice}=    Get Element Count    ${FRAME} .misto-karta:not([data-misto])
+    ${bez_klice}=    Get Element Count    .misto-karta:not([data-misto])
     Should Be Equal As Integers    ${bez_klice}    0
     ...    msg=Některé karty stálých míst nemají data-misto
 
@@ -591,7 +587,7 @@ Karta má odkaz Do kalendáře
     ...    kliknout by bylo bezpečné, ale stačí ověřit existenci a text odkazu.
     ...    v3.64: strukturálně přes data-akce (audit selektorů E) a cíl odkazu,
     ...    ne jen podle českého textu.
-    ${odkaz}=    Set Variable    ${FRAME} .karta >> nth=0 >> .btn-url[data-akce="kalendar"]
+    ${odkaz}=    Set Variable    .karta >> nth=0 >> .btn-url[data-akce="kalendar"]
     Get Element Count    ${odkaz}    ==    1
     ${href}=    Get Attribute    ${odkaz}    href
     Should Start With    ${href}    https://calendar.google.com/calendar/render?
@@ -604,7 +600,7 @@ Karta má tlačítko Sdílet
     ...    testovacím prohlížeči chová nedeterministicky (může otevřít systémový
     ...    dialog nebo tiše selhat na oprávněních); existence prvku je vše, co
     ...    tady chceme spolehlivě ověřit. v3.64: přes data-akce="sdilet".
-    Get Element Count    ${FRAME} .karta >> nth=0 >> button.btn-url[data-akce="sdilet"]    ==    1
+    Get Element Count    .karta >> nth=0 >> button.btn-url[data-akce="sdilet"]    ==    1
 
 Tlačítko Sdílet výběr existuje
     [Tags]    ui
@@ -612,7 +608,7 @@ Tlačítko Sdílet výběr existuje
     ...    ★ Oblíbené / ✓ Navštívené. NEKLIKÁME – stejný důvod jako u tlačítka
     ...    Sdílet na kartě výše (nedeterministické Web Share/clipboard chování
     ...    v headless prohlížeči).
-    ${text}=    Get Text    ${FRAME} \#btn-sdilet-vyber
+    ${text}=    Get Text    \#btn-sdilet-vyber
     Should Contain    ${text}    Sdílet výběr
 
 Karta má odkaz Mapa
@@ -620,7 +616,7 @@ Karta má odkaz Mapa
     [Documentation]    v3.13: 📍 Mapa je čistě klientský odkaz (Google Maps
     ...    URL schéma, žádný API klíč) – existence a text stačí ověřit stejně
     ...    jako u Do kalendáře. v3.64: přes data-akce="mapa" a cíl odkazu.
-    ${odkaz}=    Set Variable    ${FRAME} .karta >> nth=0 >> .btn-url[data-akce="mapa"]
+    ${odkaz}=    Set Variable    .karta >> nth=0 >> .btn-url[data-akce="mapa"]
     Get Element Count    ${odkaz}    ==    1
     ${href}=    Get Attribute    ${odkaz}    href
     Should Start With    ${href}    https://www.google.com/maps/search/?api=1&query=
@@ -637,23 +633,23 @@ Políčko počasí se zobrazuje správně
     ...    jsou nedeterministická (závisí na tom, které akce má trigger
     ...    zrovna spočítané) – pokud se nenajde ani jeden ze dvou stavů,
     ...    test se přeskočí, ne padá.
-    Wait For Elements State    ${FRAME} .karta >> nth=0    visible    timeout=15s
-    ${ok_pocet}=    Get Element Count    ${FRAME} .karta .pocasi-ok
-    ${na_pocet}=    Get Element Count    ${FRAME} .karta .pocasi-na
+    Wait For Elements State    .karta >> nth=0    visible    timeout=15s
+    ${ok_pocet}=    Get Element Count    .karta .pocasi-ok
+    ${na_pocet}=    Get Element Count    .karta .pocasi-na
     Skip If    ${ok_pocet} == 0 and ${na_pocet} == 0
     ...    Žádná karta nemá viditelné políčko počasí (ani .pocasi-ok, ani .pocasi-na) – POČASÍ list nejspíš zatím nemá data pro žádnou zobrazenou akci
     IF    ${ok_pocet} > 0
-        ${text}=    Get Text    ${FRAME} .karta .pocasi-ok >> nth=0
+        ${text}=    Get Text    .karta .pocasi-ok >> nth=0
         Should Contain    ${text}    °C
         ...    msg=Stav OK: políčko počasí „${text}“ neobsahuje teplotu (°C) – formát pocasiZobrazeni_ neodpovídá
         Should Not Be Equal    ${text}    N/A
         ...    msg=Stav OK: políčko počasí zobrazuje N/A, i když má třídu pocasi-ok – neshoda mezi stavem a obsahem
     END
     IF    ${na_pocet} > 0
-        ${text}=    Get Text    ${FRAME} .karta .pocasi-na >> nth=0
+        ${text}=    Get Text    .karta .pocasi-na >> nth=0
         Should Be Equal    ${text}    N/A
         ...    msg=Stav N/A: text políčka „${text}“ neodpovídá očekávanému „N/A“
-        Get Style    ${FRAME} .karta .pocasi-na >> nth=0    key=opacity    assertion_operator=<    assertion_expected=1
+        Get Style    .karta .pocasi-na >> nth=0    key=opacity    assertion_operator=<    assertion_expected=1
         ...    message=Stav N/A: políčko nemá tlumený styl (opacity >= 1) – vizuálně by nemělo splývat s běžnou ikonou počasí
     END
 
@@ -667,24 +663,24 @@ Chip typu stálého místa zúží seznam (pokud profil má 2+ typů)
     ...    která se podle množství typů míst může den ze dne měnit. 
     ...    Klik na chip je čistě klientský filtr, bez zápisu – bezpečné pro CI.
     
-    Wait For Elements State    ${FRAME} .misto-karta >> nth=0  visible
-    ${pocet_chipu}=    Get Element Count    ${FRAME} \#mista-sekce .chip
+    Wait For Elements State    .misto-karta >> nth=0  visible
+    ${pocet_chipu}=    Get Element Count    \#mista-sekce .chip
     
     Skip If    ${pocet_chipu} < 2
         ...    Profil má aktuálně jen ${pocet_chipu} chip(y) typů míst (0 nebo 1 typ celkem) – chipy filtru se korektně nevykreslují, test nemá co ověřit v tomto běhu.
     
-    ${vsech}=    Get Element Count    ${FRAME} .misto-karta
+    ${vsech}=    Get Element Count    .misto-karta
     # v3.64 (audit selektorů F): první konkrétní typ přes data-typ, ne „druhý chip“
-    Click    ${FRAME} \#mista-sekce .chip[data-typ]:not([data-typ=""]) >> nth=0
+    Click    \#mista-sekce .chip[data-typ]:not([data-typ=""]) >> nth=0
     # čekání přes opakovanou aserci počtu, ne fixní Sleep
-    Get Element Count    ${FRAME} .misto-karta    <    ${vsech}
+    Get Element Count    .misto-karta    <    ${vsech}
     ...    message=Filtr typu místa nezúžil seznam (počet míst zůstal ${vsech})
-    ${filtrovanych}=    Get Element Count    ${FRAME} .misto-karta
+    ${filtrovanych}=    Get Element Count    .misto-karta
     Should Be True    ${filtrovanych} >= 1
         ...    msg=Vybraný typ místa by měl mít aspoň jedno místo (jinak by se chip nevykreslil)
 
-    Click    ${FRAME} \#mista-sekce .chip[data-typ=""]
-    Get Element Count    ${FRAME} .misto-karta    ==    ${vsech}
+    Click    \#mista-sekce .chip[data-typ=""]
+    Get Element Count    .misto-karta    ==    ${vsech}
     ...    message=Návrat na „Vše“ nevrátil původní počet míst ${vsech}
 
 
@@ -697,24 +693,24 @@ Každá karta akce má ikonu Oblíbené a ikonu Navštívené
     ...                `0 != 1` i při jen pomalém načtení) a kontroluje se každá karta,
     ...                ne jen první. Počet ikon se navíc rovná počtu karet, takže
     ...                neprojde ani karta s ikonou dvakrát (podle AI revize, #92).
-    Wait For Elements State    ${FRAME} .karta >> nth=0    visible    timeout=15s
-    ${karet}=    Get Element Count    ${FRAME} .karta
-    ${bez_hvezdy}=    Get Element Count    ${FRAME} .karta:not(:has(.ikona-oznaceni.hvezda))
-    ${bez_fajfky}=    Get Element Count    ${FRAME} .karta:not(:has(.ikona-oznaceni.fajfka))
+    Wait For Elements State    .karta >> nth=0    visible    timeout=15s
+    ${karet}=    Get Element Count    .karta
+    ${bez_hvezdy}=    Get Element Count    .karta:not(:has(.ikona-oznaceni.hvezda))
+    ${bez_fajfky}=    Get Element Count    .karta:not(:has(.ikona-oznaceni.fajfka))
     Should Be Equal As Integers    ${bez_hvezdy}    0
     ...    msg=Z ${karet} karet nemá ikonu ★ aspoň jedna
     Should Be Equal As Integers    ${bez_fajfky}    0
     ...    msg=Z ${karet} karet nemá ikonu ✓ aspoň jedna
-    Get Element Count    ${FRAME} .karta .ikona-oznaceni.hvezda    ==    ${karet}
+    Get Element Count    .karta .ikona-oznaceni.hvezda    ==    ${karet}
     ...    message=Ikon ★ má být přesně tolik jako karet (${karet}), jinak má některá karta ikonu dvakrát
-    Get Element Count    ${FRAME} .karta .ikona-oznaceni.fajfka    ==    ${karet}
+    Get Element Count    .karta .ikona-oznaceni.fajfka    ==    ${karet}
     ...    message=Ikon ✓ má být přesně tolik jako karet (${karet}), jinak má některá karta ikonu dvakrát
 
 Chip Oblíbené filtruje bez zápisu do tabulky
     [Tags]    filtr
     [Documentation]    Klik na CHIP (ne na ikonu karty!) je čistě klientský filtr –
     ...                nevolá apiToggle, nic nezapisuje. Bezpečné pro CI.
-    ${vsech}=    Get Element Count    ${FRAME} .karta
+    ${vsech}=    Get Element Count    .karta
     Ověřit filtr chipu a návrat    \#chip-oblibene    ${vsech}    hvezda
 
 Chip Neověřeno filtruje bez zápisu do tabulky
@@ -723,7 +719,7 @@ Chip Neověřeno filtruje bez zápisu do tabulky
     ...                filtr nad už načtenými daty, žádné volání apiToggle/apiRun.
     ...                Bezpečné pro CI i když profil aktuálně nemá žádnou
     ...                neověřenou akci (pak stačí prázdný stav).
-    ${vsech}=    Get Element Count    ${FRAME} .karta
+    ${vsech}=    Get Element Count    .karta
     Ověřit filtr chipu a návrat    \#chip-neoverene    ${vsech}
 
 Označení ★ se skutečně promítne do filtru „★ Oblíbené" (integrace, ne jen zápis)
@@ -740,14 +736,14 @@ Označení ★ se skutečně promítne do filtru „★ Oblíbené" (integrace, 
     Zapamatovat původní stav ikony    hvezda
     ${ocekavano}=    Evaluate    not ${PUVODNI_STAV}
 
-    Click    ${FRAME} .karta[data-id="${ID_KARTY}"] >> .ikona-oznaceni.hvezda
+    Click    .karta[data-id="${ID_KARTY}"] >> .ikona-oznaceni.hvezda
     Wait For Elements State
-    ...    ${FRAME} .karta[data-id="${ID_KARTY}"] >> .ikona-oznaceni.hvezda:not(.ukladani)
+    ...    .karta[data-id="${ID_KARTY}"] >> .ikona-oznaceni.hvezda:not(.ukladani)
     ...    visible    timeout=${CEKANI_ZAPIS}
 
-    Click    ${FRAME} \#chip-oblibene
+    Click    \#chip-oblibene
     Sleep    300ms
-    ${pritomna}=    Get Element Count    ${FRAME} .karta[data-id="${ID_KARTY}"]
+    ${pritomna}=    Get Element Count    .karta[data-id="${ID_KARTY}"]
     IF    ${ocekavano}
         Should Be True    ${pritomna} >= 1
         ...    msg=Po označení by karta měla být vidět ve filtru „★ Oblíbené"
@@ -756,11 +752,11 @@ Označení ★ se skutečně promítne do filtru „★ Oblíbené" (integrace, 
         ...    msg=Po odznačení by karta NEMĚLA být ve filtru „★ Oblíbené"
     END
 
-    Click    ${FRAME} \#chip-oblibene
+    Click    \#chip-oblibene
     Sleep    300ms
-    Click    ${FRAME} .karta[data-id="${ID_KARTY}"] >> .ikona-oznaceni.hvezda
+    Click    .karta[data-id="${ID_KARTY}"] >> .ikona-oznaceni.hvezda
     Wait For Elements State
-    ...    ${FRAME} .karta[data-id="${ID_KARTY}"] >> .ikona-oznaceni.hvezda:not(.ukladani)
+    ...    .karta[data-id="${ID_KARTY}"] >> .ikona-oznaceni.hvezda:not(.ukladani)
     ...    visible    timeout=${CEKANI_ZAPIS}
     Ikona karty má být    ${ID_KARTY}    hvezda    ${PUVODNI_STAV}
     ...    msg=Po návratu na „Vše" a druhém přepnutí se nepodržel původní stav
@@ -803,7 +799,7 @@ Označení ★ se skutečně promítne do filtru „★ Oblíbené" (integrace, 
     [Teardown]    Run Keyword And Ignore Error
     ...    Vrátit ikonu zapamatované karty    misto
     Zapamatovat id první karty
-    ${ma_ikonu}=    Get Element Count    ${FRAME} .karta[data-id="${ID_KARTY}"] >> .ikona-oznaceni.misto
+    ${ma_ikonu}=    Get Element Count    .karta[data-id="${ID_KARTY}"] >> .ikona-oznaceni.misto
     Skip If    ${ma_ikonu} == 0
     ...    První karta aktivního profilu nemá známé místo (a.misto) – test nemá co ověřit v tomto běhu.
     Zapamatovat původní stav ikony    misto
@@ -816,17 +812,17 @@ Chip „Oblíbená místa" filtruje bez zápisu do tabulky
     ...                apiToggleMisto, nic nezapisuje. Bezpečné pro CI i když profil
     ...                aktuálně nemá žádné oblíbené místo (pak stačí prázdný stav) –
     ...                stejný vzor jako „Chip Oblíbené"/„Chip Neověřeno" výše.
-    ${vsech}=    Get Element Count    ${FRAME} .karta
+    ${vsech}=    Get Element Count    .karta
     Ověřit filtr chipu a návrat    \#chip-oblibena-mista    ${vsech}    misto
 
 Tlačítko Spustit kontrolu otevře token dialog (bez spuštění)
     [Tags]    ui
     [Documentation]    Jen UI tok – dialog se otevře a Zrušit ho zavře.
     ...                Skutečné spuštění (validní token) do E2E nepatří.
-    Click    ${FRAME} \#fab
-    Wait For Elements State    ${FRAME} \#token-dialog.open    visible    timeout=5s
-    Click    ${FRAME} \#token-cancel
-    Wait For Elements State    ${FRAME} \#token-dialog.open    detached    timeout=5s
+    Click    \#fab
+    Wait For Elements State    \#token-dialog.open    visible    timeout=5s
+    Click    \#token-cancel
+    Wait For Elements State    \#token-dialog.open    detached    timeout=5s
 
 Kontaktní formulář: prázdná zpráva zobrazí inline chybu (bez odeslání)
     [Tags]    kontakt
@@ -834,18 +830,18 @@ Kontaktní formulář: prázdná zpráva zobrazí inline chybu (bez odeslání)
     ...    zpráva se odchytí přímo v klientském handleru PŘED voláním
     ...    serveru (viz Index.html, kontakt-odeslat listener) – žádný
     ...    network request, nulové riziko, lze spouštět opakovaně.
-    Click    ${FRAME} \#kontakt-btn
-    Wait For Elements State    ${FRAME} \#kontakt-dialog.open    visible    timeout=5s
-    Fill Text    ${FRAME} \#kontakt-zprava    ${EMPTY}
-    Click    ${FRAME} \#kontakt-odeslat
-    Wait For Elements State    ${FRAME} \#kontakt-chyba    visible    timeout=3s
-    ${text}=    Get Text    ${FRAME} \#kontakt-chyba
+    Click    \#kontakt-btn
+    Wait For Elements State    \#kontakt-dialog.open    visible    timeout=5s
+    Fill Text    \#kontakt-zprava    ${EMPTY}
+    Click    \#kontakt-odeslat
+    Wait For Elements State    \#kontakt-chyba    visible    timeout=3s
+    ${text}=    Get Text    \#kontakt-chyba
     Should Contain    ${text}    zprávu
-    ${otevreny}=    Get Element Count    ${FRAME} \#kontakt-dialog.open
+    ${otevreny}=    Get Element Count    \#kontakt-dialog.open
     Should Be Equal As Integers    ${otevreny}    1
     ...    msg=Dialog nemá při prázdné zprávě zmizet
-    Click    ${FRAME} \#kontakt-zrusit
-    Wait For Elements State    ${FRAME} \#kontakt-dialog.open    detached    timeout=5s
+    Click    \#kontakt-zrusit
+    Wait For Elements State    \#kontakt-dialog.open    detached    timeout=5s
 
 Odeslání kontaktního formuláře: úspěch, pak okamžité druhé odeslání selže na cooldown
     [Tags]    kontakt    zapis
@@ -863,33 +859,33 @@ Odeslání kontaktního formuláře: úspěch, pak okamžité druhé odeslání 
     ...    Ruční rerun < 30 s od předchozího běhu tenhle test legitimně
     ...    rozbije na prvním kroku (cooldown ještě neuplynul) – vědomě
     ...    bez obcházení, viz schválený návrh 21. 8. 2026.
-    Click    ${FRAME} \#kontakt-btn
-    Wait For Elements State    ${FRAME} \#kontakt-dialog.open    visible    timeout=5s
-    Fill Text    ${FRAME} \#kontakt-jmeno    RF Test
-    Fill Text    ${FRAME} \#kontakt-zprava    Automaticky RF test (E2E) - kontaktni formular, bezpecne ignorovat.
-    Click    ${FRAME} \#kontakt-odeslat
-    Wait For Elements State    ${FRAME} \#kontakt-odeslat:not([disabled])    visible    timeout=15s
-    Wait For Elements State    ${FRAME} \#kontakt-chyba.uspech    visible    timeout=5s
-    ${text_uspech}=    Get Text    ${FRAME} \#kontakt-chyba
+    Click    \#kontakt-btn
+    Wait For Elements State    \#kontakt-dialog.open    visible    timeout=5s
+    Fill Text    \#kontakt-jmeno    RF Test
+    Fill Text    \#kontakt-zprava    Automaticky RF test (E2E) - kontaktni formular, bezpecne ignorovat.
+    Click    \#kontakt-odeslat
+    Wait For Elements State    \#kontakt-odeslat:not([disabled])    visible    timeout=15s
+    Wait For Elements State    \#kontakt-chyba.uspech    visible    timeout=5s
+    ${text_uspech}=    Get Text    \#kontakt-chyba
     Should Contain    ${text_uspech}    Díky
-    Wait For Elements State    ${FRAME} \#kontakt-dialog.open    detached    timeout=3s
+    Wait For Elements State    \#kontakt-dialog.open    detached    timeout=3s
 
     # Okamžité druhé odeslání – má narazit na 30s cooldown (globální
     # Script Property KONTAKT_LAST_SENT, nastavená prvním odesláním výš).
-    Click    ${FRAME} \#kontakt-btn
-    Wait For Elements State    ${FRAME} \#kontakt-dialog.open    visible    timeout=5s
-    Fill Text    ${FRAME} \#kontakt-zprava    Automaticky RF test (E2E) - druhy pokus, ma selhat na cooldown.
-    Click    ${FRAME} \#kontakt-odeslat
-    Wait For Elements State    ${FRAME} \#kontakt-odeslat:not([disabled])    visible    timeout=15s
-    Wait For Elements State    ${FRAME} \#kontakt-chyba    visible    timeout=5s
-    ${text_cooldown}=    Get Text    ${FRAME} \#kontakt-chyba
+    Click    \#kontakt-btn
+    Wait For Elements State    \#kontakt-dialog.open    visible    timeout=5s
+    Fill Text    \#kontakt-zprava    Automaticky RF test (E2E) - druhy pokus, ma selhat na cooldown.
+    Click    \#kontakt-odeslat
+    Wait For Elements State    \#kontakt-odeslat:not([disabled])    visible    timeout=15s
+    Wait For Elements State    \#kontakt-chyba    visible    timeout=5s
+    ${text_cooldown}=    Get Text    \#kontakt-chyba
     Should Contain    ${text_cooldown}    půl minuty
     ...    msg=Druhé odeslání do 30s má selhat na cooldown, ne projít znovu
-    ${ma_uspech}=    Get Element Count    ${FRAME} \#kontakt-chyba.uspech
+    ${ma_uspech}=    Get Element Count    \#kontakt-chyba.uspech
     Should Be Equal As Integers    ${ma_uspech}    0
     ...    msg=Cooldown chyba nemá mít třídu .uspech
-    Click    ${FRAME} \#kontakt-zrusit
-    Wait For Elements State    ${FRAME} \#kontakt-dialog.open    detached    timeout=5s
+    Click    \#kontakt-zrusit
+    Wait For Elements State    \#kontakt-dialog.open    detached    timeout=5s
 
 # ── v3.43: RF pokrytí redesignu (fáze 1–3, v3.31–v3.42) ─────────────────
 # M) smoke testy, N) klíčové interakce střední úrovně. Záměrně BEZ testů
@@ -907,7 +903,7 @@ Stránka se načte bez JS chyby v konzoli
     ...    interakce na sdílené stránce.
     [Teardown]    Close Page
     New Page    ${SITE_URL}
-    Wait For Elements State    ${FRAME} .karta >> nth=0    visible    timeout=20s
+    Wait For Elements State    .karta >> nth=0    visible    timeout=20s
     ${chyby_stranky}=    Get Page Errors    full=True
     Should Be Empty    ${chyby_stranky}
     ...    msg=Stránka vyhodila neošetřenou JS výjimku: ${chyby_stranky}
@@ -927,13 +923,13 @@ Kalendář lze otevřít a zavřít přes #kalendar-toggle (mobil)
     ...    mobilní Context, ne sdílená stránka.
     [Teardown]    Close Context    CURRENT
     Otevřít radar na mobilním viewportu
-    ${otevreno_na_startu}=    Get Element Count    ${FRAME} \#kalendar-panel.otevreno
+    ${otevreno_na_startu}=    Get Element Count    \#kalendar-panel.otevreno
     Should Be Equal As Integers    ${otevreno_na_startu}    0
     ...    msg=Kalendář má být na mobilu na startu zavřený
-    Click    ${FRAME} \#kalendar-toggle
-    Wait For Elements State    ${FRAME} \#kalendar-panel.otevreno    visible    timeout=5s
-    Click    ${FRAME} \#kalendar-toggle
-    Wait For Elements State    ${FRAME} \#kalendar-panel.otevreno    detached    timeout=5s
+    Click    \#kalendar-toggle
+    Wait For Elements State    \#kalendar-panel.otevreno    visible    timeout=5s
+    Click    \#kalendar-toggle
+    Wait For Elements State    \#kalendar-panel.otevreno    detached    timeout=5s
 
 Kalendář: navigace mezi měsíci mění nadpis měsíce/roku
     [Tags]    kalendar
@@ -943,13 +939,13 @@ Kalendář: navigace mezi měsíci mění nadpis měsíce/roku
     ...    reálnému "dnes", proto se ověřuje jen ZMĚNA textu a návrat na
     ...    původní hodnotu, ne konkrétní očekávaný měsíc – žádná závislost
     ...    na produkčních datech.
-    ${mesic_puvodni}=    Get Text    ${FRAME} \#kalendar-nazev-mesice
-    Click    ${FRAME} \#kalendar-dalsi
-    ${mesic_dalsi}=    Get Text    ${FRAME} \#kalendar-nazev-mesice
+    ${mesic_puvodni}=    Get Text    \#kalendar-nazev-mesice
+    Click    \#kalendar-dalsi
+    ${mesic_dalsi}=    Get Text    \#kalendar-nazev-mesice
     Should Not Be Equal    ${mesic_dalsi}    ${mesic_puvodni}
     ...    msg=Klik na #kalendar-dalsi měl změnit nadpis měsíce
-    Click    ${FRAME} \#kalendar-predchozi
-    ${mesic_zpet}=    Get Text    ${FRAME} \#kalendar-nazev-mesice
+    Click    \#kalendar-predchozi
+    ${mesic_zpet}=    Get Text    \#kalendar-nazev-mesice
     Should Be Equal    ${mesic_zpet}    ${mesic_puvodni}
     ...    msg=Návrat přes #kalendar-predchozi měl vrátit původní měsíc
 
@@ -969,13 +965,13 @@ Kalendář: klik na den s akcí odscrolluje na odpovídající sekci v seznamu
     ...    funkcí appky (kalendarRok, kalendarMesic, isoDatum_), což bylo
     ...    křehké vůči jejich přejmenování při refaktoru. Teď čte data-iso
     ...    přímo z DOM, žádná závislost na interních názvech appky.
-    ${pocet}=    Get Element Count    ${FRAME} \#kalendar-mrizka .kalendar-den.ma-akce
+    ${pocet}=    Get Element Count    \#kalendar-mrizka .kalendar-den.ma-akce
     Skip If    ${pocet} == 0
     ...    Aktuální měsíc nemá žádný den s akcí (.ma-akce) – test nemá co ověřit v tomto běhu.
     ${cil_iso}=    Set Variable    ${EMPTY}
     FOR    ${i}    IN RANGE    ${pocet}
-        ${iso}=    Get Attribute    ${FRAME} \#kalendar-mrizka .kalendar-den.ma-akce >> nth=${i}    data-iso
-        ${existuje}=    Get Element Count    ${FRAME} \#den-${iso}
+        ${iso}=    Get Attribute    \#kalendar-mrizka .kalendar-den.ma-akce >> nth=${i}    data-iso
+        ${existuje}=    Get Element Count    \#den-${iso}
         IF    ${existuje} > 0
             ${cil_iso}=    Set Variable    ${iso}
             Exit For Loop
@@ -983,7 +979,7 @@ Kalendář: klik na den s akcí odscrolluje na odpovídající sekci v seznamu
     END
     Skip If    "${cil_iso}" == "${EMPTY}"
     ...    Žádný den s akcí v aktuálním měsíci nemá odpovídající #den-<iso> sekci (jen dlouhodobé akce bez vlastního data) – test nemá co ověřit v tomto běhu.
-    Click    ${FRAME} \#kalendar-mrizka .kalendar-den[data-iso="${cil_iso}"]
+    Click    \#kalendar-mrizka .kalendar-den[data-iso="${cil_iso}"]
     Wait Until Keyword Succeeds    5x    300ms
     ...    Cíl dne musí být poblíž horního okraje viewportu    ${cil_iso}
 
@@ -993,7 +989,7 @@ Kalendář: hover na den s akcí zobrazí tooltip s názvy akcí, mouseout ho sc
     ...    (zobrazitTooltipKalendare_) obsahuje jen holé názvy akcí – jeden
     ...    <div> na název, žádné datum ani počet – proto se ověřuje jen
     ...    neprázdnost obsahu, ne konkrétní text (ten se v datech mění).
-    ${pocet}=    Get Element Count    ${FRAME} \#kalendar-mrizka .kalendar-den.ma-akce
+    ${pocet}=    Get Element Count    \#kalendar-mrizka .kalendar-den.ma-akce
     Skip If    ${pocet} == 0
     ...    Aktuální měsíc nemá žádný den s akcí (.ma-akce) – test nemá co ověřit v tomto běhu.
     # 26. 10. 2026: nejdřív odjet myší z kalendáře. Předchozí test (klik na
@@ -1001,15 +997,15 @@ Kalendář: hover na den s akcí zobrazí tooltip s názvy akcí, mouseout ho sc
     # tatáž buňka (v říjnu 2026 jediný den s akcí, 29. 10.), Hover myší
     # nepohne, mouseenter nevznikne a tooltip se neukáže (pád v plném
     # běhu, izolovaně PASS). Odjetí zaručí skutečný mouseenter.
-    Hover    ${FRAME} header h1
-    Hover    ${FRAME} \#kalendar-mrizka .kalendar-den.ma-akce >> nth=0
-    Wait For Elements State    ${FRAME} \#kalendar-tooltip.zobrazeno    visible    timeout=3s
-    ${pocet_radku}=    Get Element Count    ${FRAME} \#kalendar-tooltip > div
+    Hover    header h1
+    Hover    \#kalendar-mrizka .kalendar-den.ma-akce >> nth=0
+    Wait For Elements State    \#kalendar-tooltip.zobrazeno    visible    timeout=3s
+    ${pocet_radku}=    Get Element Count    \#kalendar-tooltip > div
     Should Be True    ${pocet_radku} >= 1    Tooltip má obsahovat aspoň jeden název akce
-    ${prvni_radek}=    Get Text    ${FRAME} \#kalendar-tooltip > div >> nth=0
+    ${prvni_radek}=    Get Text    \#kalendar-tooltip > div >> nth=0
     Should Not Be Empty    ${prvni_radek}    msg=První řádek tooltipu nemá být prázdný
-    Hover    ${FRAME} header h1
-    Wait For Elements State    ${FRAME} \#kalendar-tooltip.zobrazeno    hidden    timeout=3s
+    Hover    header h1
+    Wait For Elements State    \#kalendar-tooltip.zobrazeno    hidden    timeout=3s
 
 Mapa lze otevřít a zavřít přes #mapa-toggle (mobil)
     [Tags]    smoke    mapa
@@ -1018,13 +1014,13 @@ Mapa lze otevřít a zavřít přes #mapa-toggle (mobil)
     ...    #mapa-panel.
     [Teardown]    Close Context    CURRENT
     Otevřít radar na mobilním viewportu
-    ${otevreno_na_startu}=    Get Element Count    ${FRAME} \#mapa-panel.otevreno
+    ${otevreno_na_startu}=    Get Element Count    \#mapa-panel.otevreno
     Should Be Equal As Integers    ${otevreno_na_startu}    0
     ...    msg=Mapa má být na mobilu na startu zavřená
-    Click    ${FRAME} \#mapa-toggle
-    Wait For Elements State    ${FRAME} \#mapa-panel.otevreno    visible    timeout=5s
-    Click    ${FRAME} \#mapa-toggle
-    Wait For Elements State    ${FRAME} \#mapa-panel.otevreno    detached    timeout=5s
+    Click    \#mapa-toggle
+    Wait For Elements State    \#mapa-panel.otevreno    visible    timeout=5s
+    Click    \#mapa-toggle
+    Wait For Elements State    \#mapa-panel.otevreno    detached    timeout=5s
 
 Mapa se vykreslí (Leaflet)
     [Tags]    smoke    mapa
@@ -1033,7 +1029,7 @@ Mapa se vykreslí (Leaflet)
     ...    na vlastní Leaflet kontejner uvnitř #mapa, ne jen na prázdný
     ...    div. Běží na desktopové sdílené stránce (Suite Setup), kde je
     ...    #mapa-panel vždy vidět (≥900px, v3.35/v3.40).
-    Wait For Elements State    ${FRAME} \#mapa.leaflet-container    visible    timeout=20s
+    Wait For Elements State    \#mapa.leaflet-container    visible    timeout=20s
 
 Seznam míst pod mapou obsahuje řádky, pokud existují akce se souřadnicemi
     [Tags]    smoke    mapa
@@ -1044,11 +1040,11 @@ Seznam míst pod mapou obsahuje řádky, pokud existují akce se souřadnicemi
     ...    hotové geokódování), proto podmíněné na existenci pinů na
     ...    mapě, stejný vzor jako „Sekce stálých míst"/„Chip typu stálého
     ...    místa" výš.
-    Wait For Elements State    ${FRAME} \#mapa.leaflet-container    visible    timeout=20s
-    ${pocet_pinu}=    Get Element Count    ${FRAME} \#mapa .leaflet-marker-icon
+    Wait For Elements State    \#mapa.leaflet-container    visible    timeout=20s
+    ${pocet_pinu}=    Get Element Count    \#mapa .leaflet-marker-icon
     Skip If    ${pocet_pinu} == 0    Žádný pin na mapě (žádná zobrazená akce nemá souřadnice)
-    Wait For Elements State    ${FRAME} \#mapa-mista .mapa-misto >> nth=0    visible    timeout=10s
-    ${pocet_mist}=    Get Element Count    ${FRAME} \#mapa-mista .mapa-misto
+    Wait For Elements State    \#mapa-mista .mapa-misto >> nth=0    visible    timeout=10s
+    ${pocet_mist}=    Get Element Count    \#mapa-mista .mapa-misto
     Should Be True    ${pocet_mist} >= 1
 
 Klik na titulek karty vybere pin na mapě
@@ -1059,18 +1055,18 @@ Klik na titulek karty vybere pin na mapě
     ...    .pin-vybrany ikony na mapě. Druhý klik ověřuje i opačný směr
     ...    (zrušení výběru, detached). Podmíněné na existenci
     ...    klikatelného titulku – ne všechny akce mají geokódování hotové.
-    ${pocet}=    Get Element Count    ${FRAME} .nazev-klikatelna
+    ${pocet}=    Get Element Count    .nazev-klikatelna
     Skip If    ${pocet} == 0    Žádná viditelná karta nemá souřadnice (.nazev-klikatelna)
-    Click    ${FRAME} .nazev-klikatelna >> nth=0
-    Wait For Elements State    ${FRAME} .nazev-klikatelna.vybrano >> nth=0    visible    timeout=5s
-    ${pin_vybrany}=    Get Element Count    ${FRAME} \#mapa .pin-vybrany
+    Click    .nazev-klikatelna >> nth=0
+    Wait For Elements State    .nazev-klikatelna.vybrano >> nth=0    visible    timeout=5s
+    ${pin_vybrany}=    Get Element Count    \#mapa .pin-vybrany
     Should Be True    ${pin_vybrany} >= 1
     ...    msg=Po výběru titulku by měl mít odpovídající pin na mapě třídu .pin-vybrany
     # Druhý klik na stejný titulek má výběr zrušit (toggle zpět) – Wait
     # For Elements State (Browser lib.) nepodporuje named msg=, viz
     # SKILL.md; „detached" samo o sobě selže se srozumitelnou hláškou.
-    Click    ${FRAME} .nazev-klikatelna.vybrano >> nth=0
-    Wait For Elements State    ${FRAME} .nazev-klikatelna.vybrano    detached    timeout=5s
+    Click    .nazev-klikatelna.vybrano >> nth=0
+    Wait For Elements State    .nazev-klikatelna.vybrano    detached    timeout=5s
 
 Klik na řádek v seznamu míst vybere pin na mapě
     [Tags]    mapa
@@ -1090,23 +1086,23 @@ Klik na řádek v seznamu míst vybere pin na mapě
     ...    řádek s klíčem K musí vybrat i kartu se STEJNÝM klíčem K
     ...    (.nazev[data-klic="K"].vybrano), ne jen "nějaký" pin/kartu
     ...    kdekoli na stránce.
-    Wait For Elements State    ${FRAME} \#mapa.leaflet-container    visible    timeout=20s
-    ${pocet}=    Get Element Count    ${FRAME} \#mapa-mista .mapa-misto
+    Wait For Elements State    \#mapa.leaflet-container    visible    timeout=20s
+    ${pocet}=    Get Element Count    \#mapa-mista .mapa-misto
     Skip If    ${pocet} == 0    Seznam míst je prázdný (žádná akce se souřadnicemi)
-    ${klic}=    Get Attribute    ${FRAME} \#mapa-mista .mapa-misto >> nth=0    data-klic
-    Click    ${FRAME} \#mapa-mista .mapa-misto[data-klic="${klic}"]
-    Wait For Elements State    ${FRAME} \#mapa-mista .mapa-misto[data-klic="${klic}"].vybrano    visible    timeout=5s
-    ${pin_vybrany}=    Get Element Count    ${FRAME} \#mapa .pin-vybrany
+    ${klic}=    Get Attribute    \#mapa-mista .mapa-misto >> nth=0    data-klic
+    Click    \#mapa-mista .mapa-misto[data-klic="${klic}"]
+    Wait For Elements State    \#mapa-mista .mapa-misto[data-klic="${klic}"].vybrano    visible    timeout=5s
+    ${pin_vybrany}=    Get Element Count    \#mapa .pin-vybrany
     Should Be True    ${pin_vybrany} >= 1
     ...    msg=Po výběru řádku v seznamu míst by měl mít odpovídající pin na mapě třídu .pin-vybrany
-    ${karta_stejny_klic}=    Get Element Count    ${FRAME} .nazev[data-klic="${klic}"].vybrano
+    ${karta_stejny_klic}=    Get Element Count    .nazev[data-klic="${klic}"].vybrano
     Should Be True    ${karta_stejny_klic} >= 1
     ...    msg=Výběr řádku s klíčem „${klic}" měl vybrat i kartu se stejným data-klic (.nazev[data-klic="${klic}"].vybrano) – ne jinou/žádnou
     # Druhý klik na stejný řádek má výběr zrušit (toggle zpět) – viz
     # poznámka o Wait For Elements State/msg= v testu titulku karty výš.
-    Click    ${FRAME} \#mapa-mista .mapa-misto[data-klic="${klic}"]
-    Wait For Elements State    ${FRAME} \#mapa-mista .mapa-misto[data-klic="${klic}"].vybrano    detached    timeout=5s
-    ${karta_stejny_klic_po}=    Get Element Count    ${FRAME} .nazev[data-klic="${klic}"].vybrano
+    Click    \#mapa-mista .mapa-misto[data-klic="${klic}"]
+    Wait For Elements State    \#mapa-mista .mapa-misto[data-klic="${klic}"].vybrano    detached    timeout=5s
+    ${karta_stejny_klic_po}=    Get Element Count    .nazev[data-klic="${klic}"].vybrano
     Should Be Equal As Integers    ${karta_stejny_klic_po}    0
     ...    msg=Po zrušení výběru řádku s klíčem „${klic}" by karta se stejným data-klic už neměla mít .vybrano
 
@@ -1121,14 +1117,14 @@ Klik na pin otevře popup se strukturálně konzistentním obsahem
     ...    žádná závislost na tom, jestli dnešní data mají zrovna
     ...    seskupené místo – multi-akce scénář už s jistotou pokrývají
     ...    Node testy sestavPopupDataMapy_.
-    Wait For Elements State    ${FRAME} \#mapa.leaflet-container    visible    timeout=20s
-    ${pocet_pinu}=    Get Element Count    ${FRAME} \#mapa .leaflet-marker-icon
+    Wait For Elements State    \#mapa.leaflet-container    visible    timeout=20s
+    ${pocet_pinu}=    Get Element Count    \#mapa .leaflet-marker-icon
     Skip If    ${pocet_pinu} == 0    Žádný pin na mapě (žádná zobrazená akce nemá souřadnice)
     Kliknout na pin ve viditelné části mapy
-    Wait For Elements State    ${FRAME} .leaflet-popup .mapa-popup    visible    timeout=3s
-    ${pocet_nazvu}=    Get Element Count    ${FRAME} .leaflet-popup .mapa-popup strong
-    ${pocet_tlacitek}=    Get Element Count    ${FRAME} .leaflet-popup .mapa-popup .mapa-popup-btn
-    ${pocet_hr}=    Get Element Count    ${FRAME} .leaflet-popup .mapa-popup hr
+    Wait For Elements State    .leaflet-popup .mapa-popup    visible    timeout=3s
+    ${pocet_nazvu}=    Get Element Count    .leaflet-popup .mapa-popup strong
+    ${pocet_tlacitek}=    Get Element Count    .leaflet-popup .mapa-popup .mapa-popup-btn
+    ${pocet_hr}=    Get Element Count    .leaflet-popup .mapa-popup hr
     Should Be True    ${pocet_nazvu} >= 1    Popup má obsahovat aspoň jeden název akce
     Should Be Equal As Integers    ${pocet_tlacitek}    ${pocet_nazvu}
     ...    msg=Počet tlačítek „Zobrazit v seznamu" (${pocet_tlacitek}) neodpovídá počtu názvů (${pocet_nazvu})
@@ -1147,14 +1143,14 @@ Tlačítko „Zobrazit v seznamu" v popupu zvýrazní odpovídající kartu
     ...    obecně, že SE NĚJAKÁ karta zvýrazní (žádný způsob, jak spárovat
     ...    konkrétní pin s konkrétní kartou), teď se ověřuje, že zvýrazněná
     ...    je PRÁVĚ TA karta, jejíž ID neslo kliknuté tlačítko.
-    Wait For Elements State    ${FRAME} \#mapa.leaflet-container    visible    timeout=20s
-    ${pocet_pinu}=    Get Element Count    ${FRAME} \#mapa .leaflet-marker-icon
+    Wait For Elements State    \#mapa.leaflet-container    visible    timeout=20s
+    ${pocet_pinu}=    Get Element Count    \#mapa .leaflet-marker-icon
     Skip If    ${pocet_pinu} == 0    Žádný pin na mapě (žádná zobrazená akce nemá souřadnice)
     Kliknout na pin ve viditelné části mapy
-    Wait For Elements State    ${FRAME} .leaflet-popup .mapa-popup    visible    timeout=3s
-    ${id_akce}=    Get Attribute    ${FRAME} .leaflet-popup .mapa-popup .mapa-popup-btn >> nth=0    data-id
-    Click    ${FRAME} .leaflet-popup .mapa-popup .mapa-popup-btn >> nth=0
-    ${pocet_zvyraznenych}=    Get Element Count    ${FRAME} .karta[data-id="${id_akce}"].zvyrazneno
+    Wait For Elements State    .leaflet-popup .mapa-popup    visible    timeout=3s
+    ${id_akce}=    Get Attribute    .leaflet-popup .mapa-popup .mapa-popup-btn >> nth=0    data-id
+    Click    .leaflet-popup .mapa-popup .mapa-popup-btn >> nth=0
+    ${pocet_zvyraznenych}=    Get Element Count    .karta[data-id="${id_akce}"].zvyrazneno
     Should Be Equal As Integers    ${pocet_zvyraznenych}    1
     ...    msg=Klik na „Zobrazit v seznamu" měl zvýraznit PRÁVĚ kartu s id „${id_akce}" (.karta[data-id="${id_akce}"].zvyrazneno)
 
@@ -1164,10 +1160,10 @@ Popup pinu u okraje mapy zůstane otevřený po automatickém posunu
     ...    automatickém posunu (Leaflet autoPan) zmizet; do v3.65 ho zavíral handler
     ...    na movestart. Výjimka z auditu selektorů: posun přes mapaLeaflet.panBy
     ...    (tažení myší by popup zavřelo samo), skript v \${JS_POPUP_U_OKRAJE}.
-    Wait For Elements State    ${FRAME} \#mapa.leaflet-container:not(.leaflet-zoom-anim)    visible    timeout=20s
-    ${pocet_pinu}=    Get Element Count    ${FRAME} \#mapa .leaflet-marker-icon
+    Wait For Elements State    \#mapa.leaflet-container:not(.leaflet-zoom-anim)    visible    timeout=20s
+    ${pocet_pinu}=    Get Element Count    \#mapa .leaflet-marker-icon
     Skip If    ${pocet_pinu} == 0    Žádný pin na mapě (žádná zobrazená akce nemá souřadnice)
-    ${vysledek}=    Evaluate JavaScript    ${FRAME} \#mapa    ${JS_POPUP_U_OKRAJE}
+    ${vysledek}=    Evaluate JavaScript    \#mapa    ${JS_POPUP_U_OKRAJE}
     Skip If    $vysledek['posun'] is None    Žádný pin ve viditelné části mapy
     Should Be True    ${vysledek}[posun]
     ...    msg=Pin 40 px od okraje měl vyvolat automatický posun mapy (autoPan); test tak neověřil nic
@@ -1182,13 +1178,13 @@ Header a #controls-oznaceni zůstávají viditelné po scrollu (sticky)
     ...    obsahu, co odjíždí pryč). Neověřuje přesné pixelové zarovnání
     ...    mezi prvky navzájem (bod K, viz dokumentace na začátku sekce
     ...    a BACKLOG.md) – jen že KAŽDÝ prvek zůstává na svém místě.
-    ${header_y_pred}=    Get BoundingBox    ${FRAME} header    key=y
-    ${oznaceni_y_pred}=    Get BoundingBox    ${FRAME} \#controls-oznaceni    key=y
-    Scroll By    ${FRAME} body    vertical=2000
+    ${header_y_pred}=    Get BoundingBox    header    key=y
+    ${oznaceni_y_pred}=    Get BoundingBox    \#controls-oznaceni    key=y
+    Scroll By    body    vertical=2000
     Sleep    200ms
-    ${header_y_po}=    Get BoundingBox    ${FRAME} header    key=y
-    ${oznaceni_y_po}=    Get BoundingBox    ${FRAME} \#controls-oznaceni    key=y
-    Scroll To    ${FRAME} body
+    ${header_y_po}=    Get BoundingBox    header    key=y
+    ${oznaceni_y_po}=    Get BoundingBox    \#controls-oznaceni    key=y
+    Scroll To    body
     Should Be True    abs(${header_y_po} - ${header_y_pred}) <= 1
     ...    msg=Header (sticky) změnil Y pozici po scrollu: ${header_y_pred} → ${header_y_po}
     Should Be True    abs(${oznaceni_y_po} - ${oznaceni_y_pred}) <= 1
@@ -1206,12 +1202,12 @@ Responzivní pásma: střední (900-1359px) omezí main na 656px a mapu zalomí 
     ...    NENÍ použit jako signál (ověřeno živě 21. 8. 2026: na 1280px
     ...    i 1600px vychází stejně 2 sloupce – šířka main a pozice mapy
     ...    jsou spolehlivější, přímý otisk CSS pravidla pod testem).
-    ${main_sirka}=    Get BoundingBox    ${FRAME} main    key=width
+    ${main_sirka}=    Get BoundingBox    main    key=width
     Should Be Equal As Numbers    ${main_sirka}    656
     ...    msg=main má mít ve středním pásmu přesně 656px (max-width strop)
-    ${main_y}=    Get BoundingBox    ${FRAME} main    key=y
-    ${main_vyska}=    Get BoundingBox    ${FRAME} main    key=height
-    ${mapa_y}=    Get BoundingBox    ${FRAME} \#mapa-panel    key=y
+    ${main_y}=    Get BoundingBox    main    key=y
+    ${main_vyska}=    Get BoundingBox    main    key=height
+    ${mapa_y}=    Get BoundingBox    \#mapa-panel    key=y
     Should Be True    ${mapa_y} >= ${main_y} + ${main_vyska} - 20
     ...    msg=#mapa-panel (y=${mapa_y}) má být POD main (y=${main_y}, výška=${main_vyska}), ne vedle něj
 
@@ -1225,13 +1221,13 @@ Responzivní pásma: široké (≥1360px) main přesáhne 656px a mapa zůstáv�
     [Teardown]    Close Context    CURRENT
     New Context    viewport={'width': 1600, 'height': 900}
     New Page    ${SITE_URL}
-    Wait For Elements State    ${FRAME} header h1    visible    timeout=20s
-    Wait For Elements State    ${FRAME} .karta >> nth=0    visible    timeout=20s
-    ${main_sirka}=    Get BoundingBox    ${FRAME} main    key=width
+    Wait For Elements State    header h1    visible    timeout=20s
+    Wait For Elements State    .karta >> nth=0    visible    timeout=20s
+    ${main_sirka}=    Get BoundingBox    main    key=width
     Should Be True    ${main_sirka} > 656
     ...    msg=main má být širší než 656px stropu ze středního pásma (naměřeno ${main_sirka})
-    ${main_y}=    Get BoundingBox    ${FRAME} main    key=y
-    ${mapa_y}=    Get BoundingBox    ${FRAME} \#mapa-panel    key=y
+    ${main_y}=    Get BoundingBox    main    key=y
+    ${mapa_y}=    Get BoundingBox    \#mapa-panel    key=y
     Should Be True    abs(${mapa_y} - ${main_y}) <= 50
     ...    msg=#mapa-panel (y=${mapa_y}) má být VEDLE main (y=${main_y}), ne pod ním
 
@@ -1251,10 +1247,10 @@ Kliknout na pin ve viditelné části mapy
     ...    pin nth=0 může ležet mimo viditelnou část mapy a klik na něj zachytí
     ...    hlavička (CI 13. 11. 2026). Klikne se proto na první pin, jehož střed je
     ...    uvnitř kontejneru mapy, a až po doběhnutí animace přiblížení.
-    Wait For Elements State    ${FRAME} \#mapa.leaflet-container:not(.leaflet-zoom-anim)    visible    timeout=10s
-    ${index}=    Evaluate JavaScript    ${FRAME} \#mapa    ${JS_VIDITELNY_PIN}
+    Wait For Elements State    \#mapa.leaflet-container:not(.leaflet-zoom-anim)    visible    timeout=10s
+    ${index}=    Evaluate JavaScript    \#mapa    ${JS_VIDITELNY_PIN}
     Skip If    ${index} < 0    Žádný pin ve viditelné části mapy
-    Click    ${FRAME} \#mapa .leaflet-marker-icon >> nth=${index}
+    Click    \#mapa .leaflet-marker-icon >> nth=${index}
 
 Cíl dne musí být poblíž horního okraje viewportu
     [Documentation]    Pomocná keyword pro „Kalendář: klik na den s akcí
@@ -1274,22 +1270,22 @@ Ověřit filtr chipu a návrat
     ...    ne „nacitani“ ani „chyba“), nebo užší seznam; u `${ikona}` musí být každá
     ...    zbylá karta opravdu označená. Druhý klik vrátí plný počet karet.
     [Arguments]    ${chip}    ${vsech}    ${ikona}=${NONE}
-    Click    ${FRAME} ${chip}
-    Wait For Elements State    ${FRAME} ${chip}.active    visible    timeout=5s
+    Click    ${chip}
+    Wait For Elements State    ${chip}.active    visible    timeout=5s
     ${prazdny}=    Get Element Count
-    ...    ${FRAME} \#status[data-stav="prazdny-filtr"], \#status[data-stav="neprohledano"], \#status[data-stav="prazdny-seznam"]
-    ${filtrovanych}=    Get Element Count    ${FRAME} .karta
+    ...    \#status[data-stav="prazdny-filtr"], \#status[data-stav="neprohledano"], \#status[data-stav="prazdny-seznam"]
+    ${filtrovanych}=    Get Element Count    .karta
     Should Be True    ${prazdny} == 1 or ${filtrovanych} < ${vsech}
     ...    msg=Filtr ${chip} buď ukáže hlášku prázdného stavu, nebo užší podmnožinu karet (karet ${filtrovanych} z ${vsech})
     IF    $ikona is not None and $filtrovanych > 0
         ${neoznacenych}=    Get Element Count
-        ...    ${FRAME} .karta:not(:has(.ikona-oznaceni.${ikona}.aktivni))
+        ...    .karta:not(:has(.ikona-oznaceni.${ikona}.aktivni))
         Should Be Equal As Integers    ${neoznacenych}    0
         ...    msg=Filtr ${chip} propustil ${neoznacenych} karet bez aktivní ikony ${ikona}
     END
-    Click    ${FRAME} ${chip}
-    Wait For Elements State    ${FRAME} ${chip}:not(.active)    visible    timeout=5s
-    Get Element Count    ${FRAME} .karta    ==    ${vsech}
+    Click    ${chip}
+    Wait For Elements State    ${chip}:not(.active)    visible    timeout=5s
+    Get Element Count    .karta    ==    ${vsech}
     ...    message=Opětovný klik na chip ${chip} nevrátil plný seznam (${vsech} karet)
 
 První město s daty podle API
@@ -1317,15 +1313,15 @@ Najít dvojici kategorie a podkategorie podle dat
     ...    Filtr podkategorie se při hledání nezapíná, rozhodují jen data.
     [Arguments]    ${kategorie}
     FOR    ${kat}    IN    @{kategorie}
-        Click    ${FRAME} \#kat-chips .chip[data-kat="${kat}"]
-        Wait For Elements State    ${FRAME} \#kat-chips .chip[data-kat="${kat}"].active    visible    timeout=5s
-        ${dvojice}=    Evaluate JavaScript    ${FRAME} \#podkat-chips    ${JS_ZUZUJICI_PODKATEGORIE}
+        Click    \#kat-chips .chip[data-kat="${kat}"]
+        Wait For Elements State    \#kat-chips .chip[data-kat="${kat}"].active    visible    timeout=5s
+        ${dvojice}=    Evaluate JavaScript    \#podkat-chips    ${JS_ZUZUJICI_PODKATEGORIE}
         IF    $dvojice
             VAR    &{vysledek}=    &{dvojice}    kat=${kat}
             RETURN    ${vysledek}
         END
-        Click    ${FRAME} \#kat-chips .chip[data-kat="Vše"]
-        Wait For Elements State    ${FRAME} \#kat-chips .chip[data-kat="Vše"].active    visible    timeout=5s
+        Click    \#kat-chips .chip[data-kat="Vše"]
+        Wait For Elements State    \#kat-chips .chip[data-kat="Vše"].active    visible    timeout=5s
     END
     RETURN    ${NONE}
 
@@ -1341,7 +1337,7 @@ Kategorie ve filtru
     [Documentation]    Seznam kategorií z chipů `#kat-chips` (atribut `data-kat`) bez „Vše“,
     ...    v pořadí na stránce. Testy tak nepředpokládají konkrétní kategorii (dřív
     ...    natvrdo „koncerty“, tedy data jednoho města). Prázdný seznam = profil žádnou nemá.
-    ${kategorie}=    Evaluate JavaScript    ${FRAME} \#kat-chips
+    ${kategorie}=    Evaluate JavaScript    \#kat-chips
     ...    (el) => [...el.querySelectorAll('.chip')].map(c => c.dataset.kat).filter(k => k !== 'Vše')
     RETURN    ${kategorie}
 
@@ -1352,7 +1348,7 @@ Zapamatovat id první karty
     ...    a test by pak klikl (a teardown vrátil stav) u jiné akce.
     ...    Id se ukládá do proměnné testu `\${ID_KARTY}`, kterou čte i teardown
     ...    `Vrátit ikonu zapamatované karty`.
-    ${id}=    Get Attribute    ${FRAME} .karta >> nth=0    data-id
+    ${id}=    Get Attribute    .karta >> nth=0    data-id
     # Rozsah testu záměrně: id čte teardown (Vrátit ikonu zapamatované karty).
     VAR    ${ID_KARTY}=    ${id}    scope=TEST    # robocop: off=VAR06
 
@@ -1367,7 +1363,7 @@ Zapamatovat původní stav ikony
 
 Zjistit je-li ikona karty aktivní
     [Arguments]    ${id_karty}    ${trida_ikony}
-    ${trida}=    Get Attribute    ${FRAME} .karta[data-id="${id_karty}"] >> .ikona-oznaceni.${trida_ikony}    class
+    ${trida}=    Get Attribute    .karta[data-id="${id_karty}"] >> .ikona-oznaceni.${trida_ikony}    class
     ${aktivni}=    Run Keyword And Return Status    Should Contain    ${trida}    aktivni
     RETURN    ${aktivni}
 
@@ -1394,7 +1390,7 @@ Vrátit ikonu zapamatované karty
     IF    $id_karty == ''    RETURN
     ${je}=    Zjistit je-li ikona karty aktivní    ${id_karty}    ${trida_ikony}
     IF    ${je} != ${ma_byt_aktivni}
-        Click    ${FRAME} .karta[data-id="${id_karty}"] >> .ikona-oznaceni.${trida_ikony}
+        Click    .karta[data-id="${id_karty}"] >> .ikona-oznaceni.${trida_ikony}
         Wait Until Keyword Succeeds    10s    500ms
         ...    Ikona karty má být    ${id_karty}    ${trida_ikony}    ${ma_byt_aktivni}
     END
@@ -1420,35 +1416,35 @@ Ověřit plný cyklus označení (přidat i odebrat) s reloadem
     ${puvodni}=    Zjistit je-li ikona karty aktivní    ${id_karty}    ${trida_ikony}
     ${opak}=    Evaluate    not ${puvodni}
 
-    Click    ${FRAME} .karta[data-id="${id_karty}"] >> .ikona-oznaceni.${trida_ikony}
+    Click    .karta[data-id="${id_karty}"] >> .ikona-oznaceni.${trida_ikony}
     Wait Until Keyword Succeeds    10s    500ms
     ...    Ikona karty má být    ${id_karty}    ${trida_ikony}    ${opak}
     ...    msg=Krok 1 (přepnutí na opak): optimistická odezva se neprojevila – ${trida_ikony}
     Wait For Elements State
-    ...    ${FRAME} .karta[data-id="${id_karty}"] >> .ikona-oznaceni.${trida_ikony}:not(.ukladani)
+    ...    .karta[data-id="${id_karty}"] >> .ikona-oznaceni.${trida_ikony}:not(.ukladani)
     ...    visible    timeout=${CEKANI_ZAPIS}
     Reload
     # v3.13→oprava: přihlášení žije jen v paměti (dle rozhodnutí 7. 8. 2026,
     # žádné localStorage), takže Reload appku vrátí na dlaždice – bez
     # opětovného přihlášení by .karta nikdy nepřišla A sdílená stránka by
     # zůstala zaseknutá na login-overlay pro VŠECHNY další testy v pořadí.
-    Wait For Elements State    ${FRAME} header h1    visible    timeout=20s
+    Wait For Elements State    header h1    visible    timeout=20s
     Přihlásit se do radaru    ${RF_TEST_USER_ID}    ${RF_TEST_PIN}
-    Wait For Elements State    ${FRAME} .karta[data-id="${id_karty}"]    visible    timeout=20s
+    Wait For Elements State    .karta[data-id="${id_karty}"]    visible    timeout=20s
     Ikona karty má být    ${id_karty}    ${trida_ikony}    ${opak}
     ...    msg=Krok 1: po reloadu se přepnutí nepodrželo – zápis do OZNAČENÍ neproběhl (${trida_ikony})
 
-    Click    ${FRAME} .karta[data-id="${id_karty}"] >> .ikona-oznaceni.${trida_ikony}
+    Click    .karta[data-id="${id_karty}"] >> .ikona-oznaceni.${trida_ikony}
     Wait Until Keyword Succeeds    10s    500ms
     ...    Ikona karty má být    ${id_karty}    ${trida_ikony}    ${puvodni}
     ...    msg=Krok 2 (návrat na původní): optimistická odezva se neprojevila – ${trida_ikony}
     Wait For Elements State
-    ...    ${FRAME} .karta[data-id="${id_karty}"] >> .ikona-oznaceni.${trida_ikony}:not(.ukladani)
+    ...    .karta[data-id="${id_karty}"] >> .ikona-oznaceni.${trida_ikony}:not(.ukladani)
     ...    visible    timeout=${CEKANI_ZAPIS}
     Reload
-    Wait For Elements State    ${FRAME} header h1    visible    timeout=20s
+    Wait For Elements State    header h1    visible    timeout=20s
     Přihlásit se do radaru    ${RF_TEST_USER_ID}    ${RF_TEST_PIN}
-    Wait For Elements State    ${FRAME} .karta[data-id="${id_karty}"]    visible    timeout=20s
+    Wait For Elements State    .karta[data-id="${id_karty}"]    visible    timeout=20s
     Ikona karty má být    ${id_karty}    ${trida_ikony}    ${puvodni}
     ...    msg=Krok 2: po reloadu se návrat na původní stav nepodržel (${trida_ikony}) – produkční data mohou zůstat pozměněná!
 
@@ -1467,7 +1463,7 @@ Otevřít radar
     Set Browser Timeout    ${CEKANI_NAVIGACE}
     New Context    viewport={'width': 1280, 'height': 900}
     New Page       ${SITE_URL}
-    Wait For Elements State    ${FRAME} header h1    visible    timeout=20s
+    Wait For Elements State    header h1    visible    timeout=20s
     Povolit testovací profily
     Přihlásit se do radaru    ${RF_TEST_USER_ID}    ${RF_TEST_PIN}
     Počkat na data radaru
@@ -1476,8 +1472,8 @@ Počkat na data radaru
     [Documentation]    Data přicházejí asynchronně přes google.script.run → počkat
     ...    na první chip (meta hotová) a první kartu (events hotové), jinak
     ...    testy běží proti prázdnému UI (race condition).
-    Wait For Elements State    ${FRAME} .chip >> nth=0     visible    timeout=20s
-    Wait For Elements State    ${FRAME} .karta >> nth=0    visible    timeout=20s
+    Wait For Elements State    .chip >> nth=0     visible    timeout=20s
+    Wait For Elements State    .karta >> nth=0    visible    timeout=20s
 
 Vrátit notifikace testovacího profilu po selhání
     [Documentation]    [Teardown] zápisového testu notifikací (dávka 6, #34). Po
@@ -1488,16 +1484,16 @@ Vrátit notifikace testovacího profilu po selhání
     ...    ho server vrací zapnutý.
     IF    $TEST_STATUS != 'FAIL'    RETURN
     Obnovit sdílenou stránku po selhání
-    Click    ${FRAME} \#uzivatel-badge
-    Wait For Elements State    ${FRAME} \#filtry-dialog.open    visible    timeout=5s
-    ${zapnuty}=    Get Checkbox State    ${FRAME} \#notif-kanal-ntfy
+    Click    \#uzivatel-badge
+    Wait For Elements State    \#filtry-dialog.open    visible    timeout=5s
+    ${zapnuty}=    Get Checkbox State    \#notif-kanal-ntfy
     IF    ${zapnuty}
-        Click    ${FRAME} \#notif-kanal-ntfy
-        Click    ${FRAME} \#filtry-ulozit
-        Wait For Elements State    ${FRAME} \#filtry-dialog.open    detached    timeout=${CEKANI_ZAPIS}
+        Click    \#notif-kanal-ntfy
+        Click    \#filtry-ulozit
+        Wait For Elements State    \#filtry-dialog.open    detached    timeout=${CEKANI_ZAPIS}
     ELSE
-        Click    ${FRAME} \#filtry-zavrit
-        Wait For Elements State    ${FRAME} \#filtry-dialog.open    detached    timeout=5s
+        Click    \#filtry-zavrit
+        Wait For Elements State    \#filtry-dialog.open    detached    timeout=5s
     END
 
 Obnovit sdílenou stránku po selhání
@@ -1523,7 +1519,7 @@ Obnovit sdílenou stránku po selhání
     END
     Switch Page    ${stranky}[0]
     Reload
-    Wait For Elements State    ${FRAME} header h1    visible    timeout=20s
+    Wait For Elements State    header h1    visible    timeout=20s
     Přihlásit se do radaru    ${RF_TEST_USER_ID}    ${RF_TEST_PIN}
     Počkat na data radaru
 
@@ -1536,7 +1532,7 @@ Povolit testovací profily
     ...    s vlastním New Context (mobil, široké pásmo) se nepřihlašují.
     ...    Musí proběhnout před prvním otevřením přihlášení (dlaždice se
     ...    načítají při prvním otevření overlaye).
-    Evaluate JavaScript    ${FRAME} body    (el) => window.localStorage.setItem('kr_testovaci_profily', '1')
+    Evaluate JavaScript    body    (el) => window.localStorage.setItem('kr_testovaci_profily', '1')
 
 Přihlásit se do radaru
     [Arguments]    ${uzivatel_id}    ${pin}
@@ -1547,16 +1543,16 @@ Přihlásit se do radaru
     ...    PIN se zadává přes Fill Secret (`$pin`, bez složených závorek), aby se
     ...    hodnota nezapsala do log.html/output.xml – repo je veřejné a reporty
     ...    z CI jsou artefakty ke stažení.
-    ${overlay_otevreny}=    Get Element Count    ${FRAME} \#login-overlay:not(.skryto)
+    ${overlay_otevreny}=    Get Element Count    \#login-overlay:not(.skryto)
     IF    ${overlay_otevreny} == 0
-        Click    ${FRAME} \#uzivatel-badge
+        Click    \#uzivatel-badge
     END
-    Wait For Elements State    ${FRAME} \#login-dlazdice .dlazdice-uzivatel >> nth=0    visible    timeout=${CEKANI_PRIHLASENI}
-    Click    ${FRAME} .dlazdice-uzivatel[data-uzivatel-id="${uzivatel_id}"]
-    Wait For Elements State    ${FRAME} \#login-pin-sekce.zobrazit    visible    timeout=5s
-    Fill Secret    ${FRAME} \#login-pin    $pin
-    Click    ${FRAME} \#login-potvrdit
-    Wait For Elements State    ${FRAME} \#login-overlay    hidden    timeout=${CEKANI_PRIHLASENI}
+    Wait For Elements State    \#login-dlazdice .dlazdice-uzivatel >> nth=0    visible    timeout=${CEKANI_PRIHLASENI}
+    Click    .dlazdice-uzivatel[data-uzivatel-id="${uzivatel_id}"]
+    Wait For Elements State    \#login-pin-sekce.zobrazit    visible    timeout=5s
+    Fill Secret    \#login-pin    $pin
+    Click    \#login-potvrdit
+    Wait For Elements State    \#login-overlay    hidden    timeout=${CEKANI_PRIHLASENI}
 
 Otevřít radar na mobilním viewportu
     [Documentation]    v3.43 (M): pomocná keyword pro testy prvků
@@ -1573,8 +1569,8 @@ Otevřít radar na mobilním viewportu
     ...    (`isMobile`, dotyk) jako telefon, ne jen úzké okno.
     New Context    viewport={'width': 375, 'height': 800}    isMobile=True    hasTouch=True
     New Page    ${SITE_URL}
-    Wait For Elements State    ${FRAME} header h1    visible    timeout=20s
-    Wait For Elements State    ${FRAME} .karta >> nth=0    visible    timeout=20s
+    Wait For Elements State    header h1    visible    timeout=20s
+    Wait For Elements State    .karta >> nth=0    visible    timeout=20s
 
 Ověřit, že stránka nepřesahuje šířku mobilu
     [Documentation]    Defekt #96: otevře radar ve vlastním mobilním kontextu (isMobile,
@@ -1586,9 +1582,9 @@ Ověřit, že stránka nepřesahuje šířku mobilu
     New Context    viewport={'width': ${sirka}, 'height': ${vyska}}    isMobile=True    hasTouch=True    deviceScaleFactor=3
     TRY
         New Page    ${SITE_URL}
-        Wait For Elements State    ${FRAME} \#profil-select    visible    timeout=20s
-        Wait For Condition    Element Count    ${FRAME} .karta    >    0    timeout=20s
-        ${presahy}=    Evaluate JavaScript    ${FRAME} html    ${JS_PRESAHY_MOBILU}
+        Wait For Elements State    \#profil-select    visible    timeout=20s
+        Wait For Condition    Element Count    .karta    >    0    timeout=20s
+        ${presahy}=    Evaluate JavaScript    html    ${JS_PRESAHY_MOBILU}
         Should Be Empty    ${presahy}    msg=Na šířce ${sirka} px stránka přesahuje: ${presahy}
     FINALLY
         Close Context    CURRENT

@@ -139,6 +139,21 @@ function nactiRadar(volby = {}) {
         },
       }),
     },
+    // v3.68 (#99): stub ContentService pro testy doGet. HtmlService je zakázaný:
+    // /exec nesmí vracet HTML stránku, dotek služby test shodí nahlas.
+    ContentService: {
+      MimeType: { TEXT: 'TEXT', JSON: 'JSON' },
+      createTextOutput: (obsah) => {
+        const vystup = {
+          obsah: String(obsah), mimeType: null,
+          setMimeType: (m) => { vystup.mimeType = m; return vystup; },
+          getContent: () => vystup.obsah,
+          getMimeType: () => vystup.mimeType,
+        };
+        return vystup;
+      },
+    },
+    HtmlService: zakazano('HtmlService'),
     UrlFetchApp: volby.urlFetch ? { fetch: volby.urlFetch } : zakazano('UrlFetchApp'),
     ScriptApp: volby.triggery ? stubScriptApp(volby.triggery, triggeryZaznam) : zakazano('ScriptApp'),
     LockService: typeof volby.zamek === 'boolean' ? {
