@@ -29,6 +29,13 @@ zkontrolovat() {
     echo "::error::Únik ntfy tématu uživatelského profilu (radar-…) v souboru $soubor"
     nalez=1
   done < <(grep -rlE -- 'radar-[0-9a-f]{32}' "$adresar" || true)
+  # Relace po přihlášení PINem (backend v3.69, #99): <id base64url>.<platnost
+  # v ms, 13 číslic>.<podpis HMAC-SHA256 base64url, 43 znaků + volitelné =>.
+  # Platí 12 h a dává přístup k profilu, do reportu nepatří ničí.
+  while IFS= read -r soubor; do
+    echo "::error::Únik relace uživatelského profilu (id.platnost.podpis) v souboru $soubor"
+    nalez=1
+  done < <(grep -rlE -- '[A-Za-z0-9_-]+={0,2}\.[0-9]{13}\.[A-Za-z0-9_-]{43}' "$adresar" || true)
   if [ -n "${NTFY_TOPIC:-}" ]; then
     while IFS= read -r soubor; do
       echo "::error::Únik tajné hodnoty NTFY_TOPIC v souboru $soubor"
@@ -60,15 +67,20 @@ samotest() {
     "$@" > "$tmp/vystup.txt" 2>&1; local kod=$?
     if [ "$kod" -eq "$ocek" ]; then echo "OK    $popis"; else echo "CHYBA $popis (kód $kod, čekáno $ocek)"; chyby=$((chyby+1)); fi
   }
-  mkdir -p "$tmp/cisto" "$tmp/tema" "$tmp/ntfy" "$tmp/pin8" "$tmp/pin4" "$tmp/log"
+  mkdir -p "$tmp/cisto" "$tmp/tema" "$tmp/ntfy" "$tmp/pin8" "$tmp/pin4" "$tmp/log" "$tmp/relace" "$tmp/podobne"
   echo '<msg>vse v poradku</msg>' > "$tmp/cisto/output.xml"
   echo '<msg>radar-0123456789abcdef0123456789abcdef</msg>' > "$tmp/tema/output.xml"
   echo '<msg>moje-tajne-tema</msg>' > "$tmp/ntfy/output.xml"
   echo '<arg>pin 12345678 tady</arg>' > "$tmp/pin8/output.xml"
   echo '<arg>4711</arg> cas 0.4711 s' > "$tmp/pin4/output.xml"
   echo 'hodnota 12345678' > "$tmp/log/playwright-log.txt"
+  echo '<msg>{"ok":true,"relace":"cmYtdGVzdA==.1796400000000.q3Xv9_bK-2mN8pLwR4tY6uZ0aS1dF5gH7jK3lQ9wE2r="}</msg>' > "$tmp/relace/output.xml"
+  # Podobné, ale ne relace: podvržená relace z RF testu (krátký podpis), čas a verze.
+  echo "<msg>podvrzena.1000000000000.relace 1.1796400000000.abc v3.69</msg>" > "$tmp/podobne/output.xml"
   over 'čistý adresář → 0' 0 env -u NTFY_TOPIC -u RF_TEST_PIN bash -c "$(declare -f zkontrolovat); zkontrolovat '$tmp/cisto'"
   over 'ntfy téma profilu (radar- + 32 hex) → 1' 1 env -u NTFY_TOPIC -u RF_TEST_PIN bash -c "$(declare -f zkontrolovat); zkontrolovat '$tmp/tema'"
+  over 'relace profilu (id.platnost.podpis) → 1' 1 env -u NTFY_TOPIC -u RF_TEST_PIN bash -c "$(declare -f zkontrolovat); zkontrolovat '$tmp/relace'"
+  over 'podobný text bez relace (krátký podpis) → 0 (bez falešné shody)' 0 env -u NTFY_TOPIC -u RF_TEST_PIN bash -c "$(declare -f zkontrolovat); zkontrolovat '$tmp/podobne'"
   over 'NTFY_TOPIC v reportu → 1' 1 env NTFY_TOPIC=moje-tajne-tema bash -c "$(declare -f zkontrolovat); zkontrolovat '$tmp/ntfy'"
   over 'PIN s 8 znaky prostým hledáním → 1' 1 env RF_TEST_PIN=12345678 bash -c "$(declare -f zkontrolovat); zkontrolovat '$tmp/pin8'"
   over 'krátký PIN jako celý text prvku → 1' 1 env RF_TEST_PIN=4711 bash -c "$(declare -f zkontrolovat); zkontrolovat '$tmp/pin4'"

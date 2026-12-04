@@ -131,7 +131,7 @@ defektů ([DEFEKTY.md](../kvalita/DEFEKTY.md)), proto jsou na konci.
 | R7 | Zneužití kontaktního formuláře nebo webhooku | Nízký až střední | – | RF cooldown formuláře, API neplatný token, testy workeru |
 | R8 | Rozbité rozvržení na mobilu nebo desktopu | Nízký | Redesign v3.39–3.45 | RF responzivní pásma, mobilní viewport; zbytek ručně |
 | R9 | Načtení akcí pro zvolené město | Vysoký – hlavní funkce ukáže prázdný seznam nebo akce jiného města | Dvojité kódování města s diakritikou (#31, 80 dní), závod pozdních odpovědí při přepínání měst (#26) | Node testy `sestavFetchPozadavek_` a stráže pozdní odpovědi, RF „Přepnutí na město s diakritikou“ a „Opakované přepnutí profilu“ |
-| R10 | Únik tajných hodnot z testovací infrastruktury | Vysoký – PIN a ntfy téma veřejně dostupné v reportech | PIN a ntfy téma v artefaktech CI veřejného repa (#33) | `Fill Secret`, kontrola úniku v `rf-tests.yml` a `publikovat-report.yml`, Secret scanning |
+| R10 | Únik tajných hodnot z testovací infrastruktury | Vysoký – PIN a ntfy téma veřejně dostupné v reportech | PIN a ntfy téma v artefaktech CI veřejného repa (#33) | `Fill Secret`, kontrola úniku v `rf-tests.yml` a `publikovat-report.yml` (od v3.69 i tvar relace), Secret scanning |
 | R11 | Tiché selhání automatizace | Vysoký – testy běží, ale nikdo se o selhání nedozví | Týdenní běh deset týdnů červený bez upozornění (PRIBEHY-CHYB.md, příběh 2) | Notifikace ntfy při selhání plánovaného běhu, veřejný report, pojistka souladu testů |
 
 Největší důraz dávám na data a na správné nasazení. U obou už se v projektu
@@ -250,7 +250,10 @@ záměrně vypnuté.
 Samotné repo ale tajné hodnoty nezaručí: 28. 10. 2026 se ukázalo, že PIN
 a ntfy téma unikly do reportů v artefaktech CI veřejného repa (#33). Od té doby
 se PIN zadává přes `Fill Secret`, CI před nahráním reportů hledá tajné hodnoty
-a při nálezu report nenahraje a uniklé hodnoty byly vyměněny; příběh je
+a při nálezu report nenahraje a uniklé hodnoty byly vyměněny. Od backendu
+v3.69 (#99) hledá i relaci po přihlášení PINem podle tvaru (ID, platnost,
+podpis), RF testy relaci vidí jen v bloku Log Level NONE a vracejí z něj jen
+příznaky; příběh je
 v [PRIBEHY-CHYB.md](../kvalita/PRIBEHY-CHYB.md) (příběh 3), mechanika v
 [ARCHITEKTURA-TESTU.md](ARCHITEKTURA-TESTU.md), kapitola B3.
 

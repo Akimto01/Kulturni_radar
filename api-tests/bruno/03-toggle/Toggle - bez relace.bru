@@ -1,0 +1,49 @@
+meta {
+  name: Toggle - bez relace
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "akce": "toggle",
+    "id": "{{testEventId}}",
+    "typ": "oblibene",
+    "uzivatelId": "{{testUserId}}"
+  }
+}
+
+tests {
+  test("status je 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("ok je false", function () {
+    expect(res.getBody().ok).to.equal(false);
+  });
+
+  test("relace je neplatna (strojove citelne pole)", function () {
+    expect(res.getBody().relace).to.equal('neplatna');
+  });
+
+  test("hlaska vyzve k novemu prihlaseni", function () {
+    expect(res.getBody().error).to.match(/přihlas se prosím znovu/);
+  });
+
+  test("odpoved nenese stav oznaceni", function () {
+    expect(res.getBody()).to.not.have.property('oblibene');
+  });
+}
+
+docs {
+  Od backendu v3.69 (#99) akce pod profilem bez platne relace neprojde.
+  ID profilu v tele (uzivatelId) se ignoruje, profil se bere jen z relace,
+  takze request nic nezapise. Proti backendu starsimu nez v3.69 by
+  hvezdicku prepnul.
+}

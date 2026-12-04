@@ -18,12 +18,22 @@ jako trvalé Windows user proměnné (`setx`) a ověřeny živě — **SoapUI
 žádné blokované testy. Viz sekce SoapUI/Bruno níže pro detaily běhu a
 write-safety úklid.
 
+Stav (4. 12. 2026, backend v3.69, #99): akce pod profilem (toggle) nesou
+**relaci** z odpovědi přihlášení místo ID profilu. Toggle testy jsou proto
+„s relací“ a „bez relace“ (dřív „platný/neplatný uživatel“). Relace platí
+12 h a dává přístup k profilu, takže se **nikdy neukládá do souboru**:
+Bruno ji drží v runtime proměnné `{{relace}}` (`bru.setVar` ve skriptu
+loginu, ne v `environments/Produkce.bru`), SoapUI v lokální proměnné
+skriptu kroku `04` (Project a TestSuite properties by se uložily do XML).
+Proti produkci se nové toggle testy pouštějí až po nasazení backendu v3.69.
+
 Pokrývá stejných 8 testovacích scénářů ve všech nástrojích (SoapUI/ReadyAPI,
 Bruno) a navíc jednoduchý zátěžový plán v JMeteru:
 
 1. `GET ?api=meta` — struktura odpovědi (profily, kategorie, verze)
 2. `POST akce=login` — správný i špatný PIN
-3. `POST akce=toggle` (typ `oblibene`) — platný i neplatný `uzivatelId`
+3. `POST akce=toggle` (typ `oblibene`) – s relací z přihlášení i bez ní
+   (od backendu v3.69; dřív platný i neplatný `uzivatelId`)
 4. `POST akce=email-tip` — platný i chybějící token
 5. Negativní test — `POST` úplně bez pole `akce` (očekává `"Neznámá akce."`)
 
@@ -73,7 +83,8 @@ pak jako proměnné v `environments/Produkce.bru`, kam si je doplň lokálně.
    27. 8. 2026 vyplněné skutečnými hodnotami (`rf-test` — sdílený
    testovací profil, stejný jako `RF_TEST_USER_ID`; `2026-05-14-leto-na-zelnaku`
    — reálné, dlouhodobě platné ID akce živě dohledané přes
-   `?api=events&profil=Brno`), takže `Toggle - platny uzivatel` teď
+   `?api=events&profil=Brno`), takže `Toggle - platny uzivatel` (od v3.69
+   `Toggle - s relaci`, relaci mu předá `Login - spravny PIN` ve stejném běhu) teď
    zapisuje ★ ke skutečnému testovacímu profilu, ne k neexistujícímu
    `DOPLNIT_RUCNE` — je to pořád zápis do produkčního listu OZNAČENÍ
    (i když u vyhrazeného testovacího profilu), po ručním spuštění zvaž
@@ -144,7 +155,7 @@ v odeslaném těle by se měla objevit skutečná hodnota, ne doslovný text.
    předvyplněné (produkční URL, resp. reálné ID akce `2026-07-25-folkove-prazdniny`).
 4. `testPin` a `emailWebhookToken` do Project Properties **nedávej** —
    ty se čtou z proměnných prostředí operačního systému přímo v Groovy
-   skriptech kroků `02`/`06` (`System.getenv('TEST_PIN')`, viz sekce
+   skriptech kroků `02`/`04`/`06` (`System.getenv('TEST_PIN')`, viz sekce
    „Nastavení citlivých hodnot" níže). Ve zbylých dvou Project
    Properties (`testPin`, `emailWebhookToken`) je jen poznámka, že se
    nastavují jinde — jejich hodnota se v requestech nepoužívá.
@@ -153,9 +164,10 @@ v odeslaném těle by se měla objevit skutečná hodnota, ne doslovný text.
    (CLI, `testrunner.sh` na Linux/Mac, dostupné jako `SoapUITestCaseRunner`
    v `bin/` složce SoapUI). Pozor: CLI `-s` spustí **celou** Test Suite
    sekvenčně, nejde vynechat jeden Test Case — pokud `testUserId` v
-   Project Properties ukazuje na skutečný profil, `04 Toggle - platny
-   uzivatel` při každém běhu skutečně přepne ★ v listu OZNAČENÍ (je to
-   toggle, takže druhé spuštění stavu vrátí zpět).
+   Project Properties ukazuje na skutečný profil, `04 Toggle - s relaci`
+   (do v3.68 `04 Toggle - platny uzivatel`; sám se nejdřív přihlásí
+   a relaci drží jen v proměnné skriptu) při každém běhu skutečně přepne ★
+   v listu OZNAČENÍ (je to toggle, takže druhé spuštění stavu vrátí zpět).
 
    Živě ověřeno (SoapUI 5.10.0 CLI, 27. 8. 2026, finální běh po
    doplnění `TEST_PIN`/`EMAIL_WEBHOOK_TOKEN` jako trvalých Windows user
@@ -232,7 +244,9 @@ nespustíš (po nastavení trvalé proměnné navíc často pomůže i restart
 Windows relace/přihlášení, ne jen aplikace). Ověření, že to SoapUI vidí:
 spusť test case `02 Login - spravny PIN` — pokud selže na `ok neni true`,
 buď `TEST_PIN` není v prostředí vidět, nebo `testUserId`/PIN nesedí; log
-kroku (`log.info`) vypíše skutečnou JSON odpověď appky pro diagnostiku.
+kroku (`log.info`) vypíše zúžený přehled odpovědi (ok, id, jestli přišla
+relace, chybová hláška). Celá odpověď se od v3.69 nevypisuje, nese relaci
+a ntfy téma profilu.
 
 Soubor je zjednodušená, ale validní SoapUI REST Project XML struktura —
 formát byl ověřen proti reálným SoapUI projektovým souborům (ne dopsán z
@@ -288,7 +302,8 @@ vláken a pevným počtem opakování (ne nekonečná smyčka):
 - **Zatezovy test - api=meta** — 10 vláken, ramp-up 5 s, 3 opakování,
   `GET ${baseUrl}?api=meta`.
 - **Zatezovy test - apiEvents** — 5 vláken, ramp-up 5 s, 2 opakování,
-  `GET ${baseUrl}?api=events&profil=Brno&oznacene=1&uzivatel=`.
+  `GET ${baseUrl}?api=events&profil=Brno&oznacene=1` (parametr `uzivatel`
+  zrušen s backendem v3.69, osobní označení se čtou jen přes relaci).
 
 Každý request má dva Response Assertion prvky (status kód 200 a tělo
 obsahující `"ok":true`) — v **View Results Tree** se dá po kliknutí na

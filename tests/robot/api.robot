@@ -214,6 +214,7 @@ Přihlášení přes API: špatný PIN je odmítnut
     Should Not Be True    ${j}[ok]
     Should Contain    ${j}[error]    PIN
     Should Be Empty    ${j}[jmeno]    Odmítnutý login nesmí vrátit data profilu
+    Should Not Be True    ${j}[ma_relaci]    Odmítnutý login nesmí vydat relaci
 
 Přihlášení přes API: neexistující profil je odmítnut
     [Tags]    api
@@ -237,6 +238,47 @@ Přihlášení přes API: správný PIN testovacího profilu
     Should Not Be Empty    ${j}[jmeno]
     Should Not Be True    ${j}[ma_pinHash]    Odpověď loginu obsahuje pinHash
     Should Not Be True    ${j}[ma_pin]    Odpověď loginu obsahuje pin
+    # v3.69 (#99): relace se ověřuje jen příznaky, hodnota se do testu nevrací.
+    Should Be True    ${j}[ma_relaci]    Odpověď loginu nemá relaci ve tvaru id.platnost.podpis
+    Should Be True    ${j}[platnost_relace_ok]    Platnost relace není v budoucnu do 12 h
+
+Akce pod profilem bez relace je odmítnuta a nic nezapíše (v3.69)
+    [Tags]    api    regrese
+    [Documentation]    Issue 99: přepnutí ★ s ID testovacího profilu v těle, ale bez relace, server
+    ...    odmítne s `relace: neplatna` a označení se nezmění (stav před a po se čte přes
+    ...    relaci testovacího profilu, viz „Načíst označení přes relaci“). Na opraveném
+    ...    backendu nic nezapisuje, proto bez tagu `zapis`. Proti backendu starší než v3.69
+    ...    by ★ přepnul, proto se spouští až po nasazení.
+    Skip If    '${RF_TEST_USER_ID}' == '' or '${RF_TEST_PIN}' == ''
+    ...    RF_TEST_USER_ID/RF_TEST_PIN nenastaveny – test přeskočen
+    ${profil}    ${id}=    Vybrat první akci aktivního profilu
+    ${pred}=    Načíst označení přes relaci    ${profil}    ${id}
+    Should Not Be Equal    ${pred}[oblibene]    ${None}    Akce ${id} chybí v osobním výpisu profilu
+    ${odp}=    Poslat POST bez tajných hodnot
+    ...    ${{ {'akce': 'toggle', 'id': $id, 'typ': 'oblibene', 'uzivatelId': $RF_TEST_USER_ID} }}
+    Odpověď má být odmítnutá kvůli relaci    ${odp}    oblibene
+    ${po}=    Načíst označení přes relaci    ${profil}    ${id}
+    Should Be Equal    ${po}[oblibene]    ${pred}[oblibene]    Toggle bez relace změnil označení akce ${id}
+
+Osobní označení nejdou přečíst bez relace (v3.69)
+    [Tags]    api    regrese
+    [Documentation]    Issue 99: POST `events` bez relace je odmítnutý (`relace: neplatna`, žádné akce)
+    ...    a GET `events` s parametrem `uzivatel` vrátí jen veřejná data (žádná ★ ani ✓).
+    ...    Počet označení přes relaci testovacího profilu ukazuje, jestli je kontrola GET
+    ...    průkazná: když testovací profil nemá v aktivním profilu nic označeného,
+    ...    test to zapíše jako varování.
+    Skip If    '${RF_TEST_USER_ID}' == '' or '${RF_TEST_PIN}' == ''
+    ...    RF_TEST_USER_ID/RF_TEST_PIN nenastaveny – test přeskočen
+    ${profil}=    Načíst aktivní profil
+    ${s_relaci}=    Načíst označení přes relaci    ${profil}
+    ${odp}=    Poslat POST bez tajných hodnot
+    ...    ${{ {'akce': 'events', 'profil': $profil, 'oznacene': True, 'uzivatelId': $RF_TEST_USER_ID} }}
+    Odpověď má být odmítnutá kvůli relaci    ${odp}    akce
+    ${oznacenych}=    Spočítat označení v GET events s parametrem uzivatel    ${profil}
+    Should Be Equal As Integers    ${oznacenych}    0    GET events s parametrem uzivatel vrátil osobní označení
+    IF    ${s_relaci}[pocet] == 0
+        Log    Testovací profil nemá v profilu „${profil}“ nic označeného, kontrola GET není průkazná    WARN
+    END
 
 
 *** Keywords ***
@@ -296,18 +338,27 @@ Načíst events profilu
     Should Be True    ${j}[ok]    Events profilu „${profil}“ vrátily ok=false
     RETURN    ${j}
 
+Poslat JSON na exec
+    [Documentation]    POST JSON těla na \${BASE_URL} (text/plain jako frontend, bez CORS preflightu)
+    ...    a ruční dokončení redirectu na echo adresu (viz „Poslat login POST“). Vrací odpověď
+    ...    requests. Logování neřeší: s tajnými hodnotami v těle nebo odpovědi volat jen
+    ...    při Log Level NONE (echo adresa v Location je navíc klíč).
+    [Arguments]    ${telo}
+    ${telo_json}=    Evaluate    json.dumps($telo)    modules=json
+    ${r}=    POST    ${BASE_URL}    data=${telo_json}    headers=${{{'Content-Type': 'text/plain;charset=utf-8'}}}
+    ...    allow_redirects=${FALSE}    expected_status=any    timeout=30
+    ${r}=    Dokončit redirect    ${r}
+    RETURN    ${r}
+
 Poslat POST bez tajných hodnot
     [Documentation]    POST JSON těla na \${BASE_URL} (text/plain jako frontend) a vrátí JSON odpovědi.
     ...    Redirect na echo adresu se řeší ručně (viz „Poslat login POST“); Location se
     ...    nevypisuje, proto POST a redirect běží při Log Level NONE. Jen pro těla bez tajných
     ...    hodnot a odpovědi bez osobních dat (zamítací větve).
     [Arguments]    ${telo}
-    ${telo_json}=    Evaluate    json.dumps($telo)    modules=json
     ${puvodni_uroven}=    Set Log Level    NONE
     TRY
-        ${r}=    POST    ${BASE_URL}    data=${telo_json}    headers=${{{'Content-Type': 'text/plain;charset=utf-8'}}}
-        ...    allow_redirects=${FALSE}    expected_status=any    timeout=30
-        ${r}=    Dokončit redirect    ${r}
+        ${r}=    Poslat JSON na exec    ${telo}
     FINALLY
         Set Log Level    ${puvodni_uroven}
     END
@@ -345,10 +396,13 @@ Poslat login POST
     RETURN    ${j}
 
 Zúžit odpověď loginu
-    [Documentation]    Z odpovědi loginu vrátí jen ok/error/id/jmeno a příznaky ma_pin/ma_pinHash.
-    ...    Volat jen při Log Level NONE: odpověď obsahuje i ntfy téma profilu.
+    [Documentation]    Z odpovědi loginu vrátí jen ok/error/id/jmeno a příznaky ma_pin/ma_pinHash,
+    ...    od v3.69 i ma_relaci (tvar id.platnost.podpis s 13místnou platností v ms)
+    ...    a platnost_relace_ok (platnost v budoucnu, nejvýš 12 h a 5 min rezervy).
+    ...    Volat jen při Log Level NONE: odpověď obsahuje ntfy téma profilu a relaci.
     [Arguments]    ${odpoved}
     ${odp}=    Evaluate    $odpoved.json() if $odpoved.status_code == 200 else {}
+    ${casti}=    Evaluate    str($odp.get('relace', '')).split('.')
     VAR    &{j}=
     ...    ok=${{ $odp.get('ok', False) }}
     ...    error=${{ str($odp.get('error', '')) }}
@@ -356,7 +410,59 @@ Zúžit odpověď loginu
     ...    jmeno=${{ str($odp.get('jmeno', '')) }}
     ...    ma_pin=${{ 'pin' in $odp }}
     ...    ma_pinHash=${{ 'pinHash' in $odp }}
+    ...    ma_relaci=${{ len($casti) == 3 and bool($casti[0]) and len($casti[1]) == 13 and $casti[1].isdigit() and len($casti[2]) >= 43 }}
+    ...    platnost_relace_ok=${{ 0 < float($odp.get('relacePlatnostDo') or 0) - time.time() * 1000 <= (12 * 3600 + 300) * 1000 }}
     RETURN    ${j}
+
+Vybrat první akci aktivního profilu
+    [Documentation]    Vrátí aktivní profil a ID jeho první akce z veřejného `?api=events`;
+    ...    bez akcí test přeskočí.
+    ${profil}=    Načíst aktivní profil
+    ${verejne}=    Načíst events profilu    ${profil}
+    Skip If    not $verejne['akce']    Aktivní profil „${profil}“ nemá žádnou akci k označení
+    RETURN    ${profil}    ${verejne}[akce][0][id]
+
+Odpověď má být odmítnutá kvůli relaci
+    [Documentation]    Issue 99: ok=false, `relace: neplatna` a v odpovědi chybí pole `${pole_dat}`,
+    ...    které by nesla úspěšná odpověď (žádná data profilu).
+    [Arguments]    ${odp}    ${pole_dat}
+    Should Not Be True    ${odp}[ok]
+    Should Be Equal    ${odp}[relace]    neplatna
+    Dictionary Should Not Contain Key    ${odp}    ${pole_dat}    Odmítnutá odpověď nese pole ${pole_dat}
+
+Spočítat označení v GET events s parametrem uzivatel
+    [Documentation]    Issue 99: GET `?api=events` s `uzivatel` testovacího profilu a `oznacene=1`;
+    ...    vrátí počet akcí s ★ nebo ✓ (od v3.69 má být 0, parametr se ignoruje).
+    [Arguments]    ${profil}
+    ${r}=    GET    ${BASE_URL}
+    ...    params=${{ {'api': 'events', 'profil': $profil, 'oznacene': '1', 'uzivatel': $RF_TEST_USER_ID} }}
+    Status Should Be    200    ${r}
+    ${pocet}=    Evaluate    sum(1 for a in $r.json()['akce'] if a.get('oblibene') or a.get('navstivenoDne'))
+    RETURN    ${pocet}
+
+Načíst označení přes relaci
+    [Documentation]    Issue 99: přihlásí testovací profil (PIN z \${RF_TEST_PIN}), POST `events` s jeho
+    ...    relací a vrátí jen zúžený slovník: `pocet` označených akcí profilu a `oblibene`
+    ...    zadané akce (None, když v odpovědi není). PIN, relace i celé odpovědi zůstávají
+    ...    uvnitř bloku Log Level NONE, do logu jde jen vrácený slovník.
+    [Arguments]    ${profil}    ${id_akce}=${EMPTY}
+    VAR    &{vysledek}=    ok=${FALSE}    pocet=${0}    oblibene=${None}
+    ${puvodni_uroven}=    Set Log Level    NONE
+    TRY
+        ${r}=    Poslat JSON na exec    ${{ {'akce': 'login', 'uzivatelId': $RF_TEST_USER_ID, 'pin': $RF_TEST_PIN} }}
+        ${relace}=    Evaluate    ($r.json() if $r.status_code == 200 else {}).get('relace', '')
+        ${r}=    Poslat JSON na exec    ${{ {'akce': 'events', 'profil': $profil, 'oznacene': True, 'relace': $relace} }}
+        ${odp}=    Evaluate    $r.json() if $r.status_code == 200 else {}
+        VAR    &{vysledek}=
+        ...    ok=${{ $odp.get('ok', False) is True and bool($relace) }}
+        ...    pocet=${{ sum(1 for a in ($odp.get('akce') or []) if a.get('oblibene') or a.get('navstivenoDne')) }}
+        ...    oblibene=${{ dict((a.get('id'), bool(a.get('oblibene'))) for a in ($odp.get('akce') or [])).get($id_akce) }}
+    FINALLY
+        Set Log Level    ${puvodni_uroven}
+    END
+    Should Be True    ${vysledek}[ok]
+    ...    Čtení označení přes relaci selhalo (přihlášení nebo POST events; hodnoty se nevypisují)
+    RETURN    ${vysledek}
 
 Dokončit redirect
     [Documentation]    Když odpověď je přesměrování, přečte výsledek GET na `Location`

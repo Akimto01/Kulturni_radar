@@ -1,5 +1,14 @@
 # Changelog
 
+## Testy: relace po přihlášení PINem v RF, kontrole úniku a cvičných API testech (#99, krok 4) – 4. 12. 2026
+- **RF API** (13 → 15): login testovacího profilu ověřuje relaci jen příznaky (tvar, platnost do 12 h), odmítnutý login relaci nevydá; nové regresní testy „Akce pod profilem bez relace je odmítnuta a nic nezapíše (v3.69)“ a „Osobní označení nejdou přečíst bez relace (v3.69)“. Stav označení se čte přes klíčové slovo „Načíst označení přes relaci“, které PIN, relaci i odpovědi drží v bloku Log Level NONE a vrací jen zúžený slovník.
+- **RF frontend** (54 → 55): „Odmítnutá relace vrátí appku na přihlášení a nic nezapíše (v3.70)“ podvrhne relaci v paměti stránky a ověří přihlášení s důvodem a nezměněnou ★ po novém přihlášení. Ostatní frontend testy se přihlašují přes UI, API s ID profilu napřímo nevolá žádný.
+- Nové testy se proti produkci pouštějí až po nasazení backendu v3.69 a Index.html v3.70.
+- **Kontrola úniku** (`kontrola-uniku.sh`): nové pravidlo na tvar relace, samotest s nálezem i bez falešné shody.
+- **Cvičné API testy:** Bruno ukládá relaci jen do runtime proměnné, SoapUI do lokální proměnné skriptu; toggle testy „s relací“ a „bez relace“ (dřív platný/neplatný uživatel), log loginu v SoapUI jen zúžený. JMeter bez parametru `uzivatel`.
+- **Lint:** baseline Robocop LEN28 (soubor přes 400 řádků) 1 → 2, vědomě: `api.robot` má s klíčovými slovy pro relaci a POST 483 řádků. Rozdělení API sady (třeba klíčová slova do vlastního resource souboru) je samostatné rozhodnutí o architektuře testů. Nové testy jsou pod limity délky (LEN03, LEN04, LEN06) díky sdíleným klíčovým slovům. Opraveno: dokumentace začínající `#99` by RF bral jako komentář, nově „Issue 99:“.
+- Docs: README (počty testů), TESTY, POKRYTI, api-tests/README.md, NASTROJE.md.
+
 ## Index.html v3.70: relace po přihlášení PINem ve frontendu (#99, krok 3) – 4. 12. 2026
 - **Index.html v3.70** (nenasazeno, nasazuje se společně s backendem v3.69): relace z odpovědi přihlášení se drží jen v paměti stránky (`prihlasenyUzivatel.relace`), nikdy v localStorage ani v URL, odhlášení ji zahodí. Akce pod profilem posílají relaci místo ID profilu, osobní označení se načítají POSTem (opakuje se po HTTP 404 jako jiná čtení), veřejné čtení zůstává GET. Když server relaci odmítne (`jeNeplatnaRelace_`), appka přejde do anonymního zobrazení a otevře přihlášení s důvodem; akce se sama neopakuje. Odstraněna nepoužívaná větev pro běh uvnitř Apps Scriptu.
 - **Node testy** (frontend 215 → 226): relace v těle všech akcí pod profilem, osobní events POSTem a jejich opakování po 404, `jeNeplatnaRelace_`, reakce na odmítnutou relaci (jen u aktuálního přihlášení), relace z odpovědi loginu, relace mimo úložiště a URL.

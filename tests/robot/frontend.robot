@@ -805,6 +805,25 @@ Označení ★ se skutečně promítne do filtru „★ Oblíbené" (integrace, 
     Zapamatovat původní stav ikony    misto
     Ověřit plný cyklus označení (přidat i odebrat) s reloadem    ${ID_KARTY}    misto
 
+Odmítnutá relace vrátí appku na přihlášení a nic nezapíše (v3.70)
+    [Tags]    ui    regrese
+    [Documentation]    Issue 99: podvržená relace v paměti stránky (hodnota není tajná), klik na ★
+    ...    server odmítne: appka přejde do anonymního zobrazení a nabídne přihlášení. Po novém
+    ...    přihlášení má karta původní ★, nic se nezapsalo (bez tagu `zapis`). Proti backendu
+    ...    starší než v3.69 by ★ přepnul, spouští se až po nasazení. [Teardown] vrátí přihlášení.
+    [Teardown]    Obnovit přihlášení testovacího profilu
+    Get Text    \#uzivatel-badge    !=    Přihlásit se
+    ...    message=Test předpokládá přihlášený testovací profil ze Suite Setup
+    Zapamatovat id první karty
+    Zapamatovat původní stav ikony    hvezda
+    Evaluate JavaScript    ${None}    () => { prihlasenyUzivatel.relace = 'podvrzena.1000000000000.relace'; }
+    Click    .karta[data-id="${ID_KARTY}"] >> .ikona-oznaceni.hvezda
+    Appka má nabízet nové přihlášení po vypršení
+    Přihlásit se do radaru    ${RF_TEST_USER_ID}    ${RF_TEST_PIN}
+    Počkat na data radaru
+    Ikona karty má být    ${ID_KARTY}    hvezda    ${PUVODNI_STAV}
+    ...    msg=Klik s odmítnutou relací změnil ★ na serveru
+
 Chip „Oblíbená místa" filtruje bez zápisu do tabulky
     [Tags]    filtr
     [Documentation]    F (v3.47): klik na CHIP (ne na ikonu karty!) je čistě klientský
@@ -1467,6 +1486,23 @@ Otevřít radar
     Povolit testovací profily
     Přihlásit se do radaru    ${RF_TEST_USER_ID}    ${RF_TEST_PIN}
     Počkat na data radaru
+
+Appka má nabízet nové přihlášení po vypršení
+    [Documentation]    v3.70 (#99): po odmítnuté relaci je otevřené přihlášení s důvodem
+    ...    „Přihlášení vypršelo…“ a badge je zpět na „Přihlásit se“ (anonymní zobrazení).
+    Wait For Elements State    \#login-overlay:not(.skryto)    visible    timeout=${CEKANI_ZAPIS}
+    Get Text    \#login-duvod    *=    vypršelo
+    Get Text    \#uzivatel-badge    ==    Přihlásit se
+
+Obnovit přihlášení testovacího profilu
+    [Documentation]    [Teardown] testu odmítnuté relace (v3.70): když appka zůstala odhlášená
+    ...    (badge „Přihlásit se“), přihlásí testovací profil přes UI a počká na data.
+    ...    Přihlášený stav nechá beze změny.
+    ${badge}=    Get Text    \#uzivatel-badge
+    IF    $badge == 'Přihlásit se'
+        Přihlásit se do radaru    ${RF_TEST_USER_ID}    ${RF_TEST_PIN}
+        Počkat na data radaru
+    END
 
 Počkat na data radaru
     [Documentation]    Data přicházejí asynchronně (fetch na /exec) → počkat

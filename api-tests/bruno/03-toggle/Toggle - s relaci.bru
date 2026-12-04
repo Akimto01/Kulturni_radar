@@ -1,5 +1,5 @@
 meta {
-  name: Toggle - platny uzivatel
+  name: Toggle - s relaci
   type: http
   seq: 1
 }
@@ -15,7 +15,7 @@ body:json {
     "akce": "toggle",
     "id": "{{testEventId}}",
     "typ": "oblibene",
-    "uzivatelId": "{{testUserId}}"
+    "relace": "{{relace}}"
   }
 }
 
@@ -24,7 +24,7 @@ tests {
     expect(res.getStatus()).to.equal(200);
   });
 
-  test("ok je true (vyzaduje platne testEventId/testUserId v prostredi)", function () {
+  test("ok je true (vyzaduje predchozi Login - spravny PIN ve stejnem behu)", function () {
     expect(res.getBody().ok).to.equal(true);
   });
 
@@ -36,6 +36,13 @@ tests {
 }
 
 docs {
+  Od backendu v3.69 (#99) nese toggle relaci z prihlaseni, ne ID profilu.
+  Relaci ulozi request 02-auth/Login - spravny PIN do runtime promenne
+  {{relace}} (bru.setVar), proto se spousti po nem ve stejnem behu kolekce
+  (Run collection). Runtime promenna se neuklada do souboru, do
+  environments/Produkce.bru relace nepatri (plati 12 h a dava pristup
+  k profilu). Bez predchoziho loginu server odpovi relace: 'neplatna'.
+
   Pozor: tenhle request PRIMO ZAPISUJE do listu OZNACENI na produkci
   (prepina hvezdicku u zadane akce). Pouzij testEventId z vyhrazeneho
   testovaciho profilu/akce, ne z ostre rodinne agendy - a po testovani

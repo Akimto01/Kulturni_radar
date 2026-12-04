@@ -18,6 +18,13 @@ body:json {
   }
 }
 
+script:post-response {
+  // v3.69 (#99): relace pro dalsi requesty jen jako runtime promenna (neuklada
+  // se do souboru, do environments/Produkce.bru nepatri). Hodnota se nevypisuje.
+  const relace = res.getBody() && res.getBody().relace;
+  bru.setVar('relace', typeof relace === 'string' ? relace : '');
+}
+
 tests {
   test("status je 200", function () {
     expect(res.getStatus()).to.equal(200);
@@ -33,6 +40,17 @@ tests {
     expect(body).to.have.property('jmeno');
     expect(body).to.have.property('filtry');
   });
+
+  test("odpoved obsahuje relaci ve tvaru id.platnost.podpis (hodnota se nevypisuje)", function () {
+    const casti = String(res.getBody().relace || '').split('.');
+    const tvarOk = casti.length === 3 && casti[0].length > 0 && /^\d{13}$/.test(casti[1]) && casti[2].length >= 43;
+    expect(tvarOk, 'tvar relace').to.equal(true);
+  });
+
+  test("relace plati v budoucnu, nejvys 12 h", function () {
+    const zbyva = Number(res.getBody().relacePlatnostDo) - Date.now();
+    expect(zbyva > 0 && zbyva <= (12 * 3600 + 300) * 1000, 'platnost relace').to.equal(true);
+  });
 }
 
 docs {
@@ -43,4 +61,8 @@ docs {
   a nikdy se neuklada do souboru trackovaneho gitem. Bez nich vrati appka
   ok:false ("profil nenalezen"), ne test failure v Bruno smyslu - jde
   o ocekavane chovani bez konfigurace.
+
+  Od backendu v3.69 (#99) vraci login i relaci (plati 12 h). Skript
+  post-response ji ulozi do runtime promenne {{relace}} pro 03-toggle/
+  Toggle - s relaci; nikdy ji nedavej do souboru prostredi.
 }

@@ -129,11 +129,15 @@ def stream = (status2 in 200..299) ? getConn.inputStream : getConn.errorStream
 def respText = stream.getText('UTF-8')
 assert status2 == 200 : "GET na presmerovanou echo URL vratil " + status2 + ": " + respText
 
-log.info("02 Login - spravny PIN odpoved: " + respText)
 def json = new JsonSlurper().parseText(respText)
+// v3.69 (#99): odpoved nese relaci (plati 12 h) a ntfy tema profilu, do logu jde jen zuzeny prehled
+def casti = (json.relace ?: '').toString().tokenize('.')
+def maRelaci = casti.size() == 3 &amp;&amp; casti[1] ==~ /\d{13}/ &amp;&amp; casti[2].length() &gt;= 43
+log.info("02 Login - spravny PIN: ok=" + json.ok + ", id=" + json.id + ", relace=" + (maRelaci ? "ano" : "ne") + ", error=" + (json.error ?: ''))
 
-assert json.ok == true : "ok neni true (over Project property testUserId a TEST_PIN promennou prostredi OS): " + respText
-assert json.jmeno != null : "odpoved neobsahuje pole jmeno: " + respText</script>
+assert json.ok == true : "ok neni true (over Project property testUserId a TEST_PIN promennou prostredi OS): " + (json.error ?: '')
+assert json.jmeno != null : "odpoved neobsahuje pole jmeno"
+assert maRelaci : "odpoved neobsahuje relaci ve tvaru id.platnost.podpis (hodnota se nevypisuje)"</script>
         </con:config>
       </con:testStep>
     <con:properties/></con:testCase>
@@ -180,9 +184,56 @@ assert json.containsKey('error') : "odpoved neobsahuje pole error: " + respText<
       </con:testStep>
     <con:properties/></con:testCase>
 
-    <con:testCase id="a1e5c001-0000-4000-8000-000000000130" failOnError="false" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="04 Toggle - platny uzivatel" searchProperties="true">
+    <con:testCase id="a1e5c001-0000-4000-8000-000000000130" failOnError="false" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="04 Toggle - s relaci" searchProperties="true">
       <con:settings/>
-      <con:testStep type="groovy" name="Toggle - platny uzivatel" id="a1e5c001-0000-4000-8000-000000000131">
+      <con:testStep type="groovy" name="Toggle - s relaci" id="a1e5c001-0000-4000-8000-000000000131">
+        <con:settings/>
+        <con:config>
+          <script>import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+
+def prop = { name -&gt; testRunner.testCase.testSuite.project.getPropertyValue(name) }
+def secret = { name -&gt; System.getenv(name) ?: System.getProperty(name) ?: '' }
+
+// POST na /exec s rucnim dokoncenim 302 redirectu (viz README), vraci text odpovedi.
+def postJson = { payload -&gt;
+  def conn = new URL(prop('baseUrl')).openConnection()
+  conn.setInstanceFollowRedirects(false)
+  conn.setRequestMethod('POST')
+  conn.setRequestProperty('Content-Type', 'application/json')
+  conn.setDoOutput(true)
+  conn.outputStream.withWriter('UTF-8') { it &lt;&lt; JsonOutput.toJson(payload) }
+  def status1 = conn.responseCode
+  assert status1 == 302 : "Apps Script /exec nevratil ocekavany 302 redirect (dostali jsme " + status1 + ") - endpoint se mozna zmenil"
+  def location = conn.getHeaderField('Location')
+  assert location : "302 odpoved neobsahuje Location header"
+  def getConn = new URL(location).openConnection()
+  getConn.setRequestMethod('GET')
+  def status2 = getConn.responseCode
+  assert status2 == 200 : "GET na presmerovanou echo URL vratil " + status2
+  return getConn.inputStream.getText('UTF-8')
+}
+
+// v3.69 (#99): toggle nese relaci z prihlaseni. Relace zustava jen v lokalni
+// promenne skriptu: Project/TestSuite properties by se ulozily do tohoto XML.
+def login = new JsonSlurper().parseText(postJson([akce: 'login', uzivatelId: prop('testUserId'), pin: secret('TEST_PIN')]))
+assert login.ok == true : "prihlaseni pred toggle selhalo (over testUserId a TEST_PIN): " + (login.error ?: '')
+def relace = login.relace
+assert relace : "odpoved loginu neobsahuje relaci"
+
+def respText = postJson([akce: 'toggle', id: prop('testEventId'), typ: 'oblibene', relace: relace])
+log.info("04 Toggle - s relaci odpoved: " + respText)
+def json = new JsonSlurper().parseText(respText)
+
+assert json.ok == true : "ok neni true (over Project property testEventId): " + respText
+assert json.containsKey('oblibene') : "odpoved neobsahuje pole oblibene: " + respText</script>
+        </con:config>
+      </con:testStep>
+    <con:properties/></con:testCase>
+
+    <con:testCase id="a1e5c001-0000-4000-8000-000000000140" failOnError="false" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="05 Toggle - bez relace" searchProperties="true">
+      <con:settings/>
+      <con:testStep type="groovy" name="Toggle - bez relace" id="a1e5c001-0000-4000-8000-000000000141">
         <con:settings/>
         <con:config>
           <script>import groovy.json.JsonOutput
@@ -190,6 +241,7 @@ import groovy.json.JsonSlurper
 
 def prop = { name -&gt; testRunner.testCase.testSuite.project.getPropertyValue(name) }
 
+// v3.69 (#99): bez relace server akci pod profilem odmitne, uzivatelId v tele se ignoruje
 def payload = [akce: 'toggle', id: prop('testEventId'), typ: 'oblibene', uzivatelId: prop('testUserId')]
 def bodyJson = JsonOutput.toJson(payload)
 
@@ -213,53 +265,13 @@ def stream = (status2 in 200..299) ? getConn.inputStream : getConn.errorStream
 def respText = stream.getText('UTF-8')
 assert status2 == 200 : "GET na presmerovanou echo URL vratil " + status2 + ": " + respText
 
-log.info("04 Toggle - platny uzivatel odpoved: " + respText)
-def json = new JsonSlurper().parseText(respText)
-
-assert json.ok == true : "ok neni true (over Project properties testEventId/testUserId): " + respText
-assert json.containsKey('oblibene') : "odpoved neobsahuje pole oblibene: " + respText</script>
-        </con:config>
-      </con:testStep>
-    <con:properties/></con:testCase>
-
-    <con:testCase id="a1e5c001-0000-4000-8000-000000000140" failOnError="false" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="05 Toggle - neplatny uzivatel" searchProperties="true">
-      <con:settings/>
-      <con:testStep type="groovy" name="Toggle - neplatny uzivatel" id="a1e5c001-0000-4000-8000-000000000141">
-        <con:settings/>
-        <con:config>
-          <script>import groovy.json.JsonOutput
-import groovy.json.JsonSlurper
-
-def prop = { name -&gt; testRunner.testCase.testSuite.project.getPropertyValue(name) }
-
-def payload = [akce: 'toggle', id: prop('testEventId'), typ: 'oblibene', uzivatelId: '']
-def bodyJson = JsonOutput.toJson(payload)
-
-def conn = new URL(prop('baseUrl')).openConnection()
-conn.setInstanceFollowRedirects(false)
-conn.setRequestMethod('POST')
-conn.setRequestProperty('Content-Type', 'application/json')
-conn.setDoOutput(true)
-conn.outputStream.withWriter('UTF-8') { it &lt;&lt; bodyJson }
-
-def status1 = conn.responseCode
-assert status1 == 302 : "Apps Script /exec nevratil ocekavany 302 redirect (dostali jsme " + status1 + ") - endpoint se mozna zmenil"
-
-def location = conn.getHeaderField('Location')
-assert location : "302 odpoved neobsahuje Location header"
-
-def getConn = new URL(location).openConnection()
-getConn.setRequestMethod('GET')
-def status2 = getConn.responseCode
-def stream = (status2 in 200..299) ? getConn.inputStream : getConn.errorStream
-def respText = stream.getText('UTF-8')
-assert status2 == 200 : "GET na presmerovanou echo URL vratil " + status2 + ": " + respText
-
-log.info("05 Toggle - neplatny uzivatel odpoved: " + respText)
+log.info("05 Toggle - bez relace odpoved: " + respText)
 def json = new JsonSlurper().parseText(respText)
 
 assert json.ok == false : "ok neni false: " + respText
-assert json.containsKey('error') : "odpoved neobsahuje pole error: " + respText</script>
+assert json.relace == 'neplatna' : "relace neni 'neplatna': " + respText
+assert json.error?.contains('p\u0159ihlas se pros\u00edm znovu') : "hlaska nevyzyva k novemu prihlaseni: " + respText
+assert !json.containsKey('oblibene') : "odmitnuty toggle vratil stav oznaceni: " + respText</script>
         </con:config>
       </con:testStep>
     <con:properties/></con:testCase>

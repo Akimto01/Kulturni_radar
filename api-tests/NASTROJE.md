@@ -11,8 +11,9 @@ reálném, běžícím produkčním backendu (Google Apps Script `/exec`
 endpoint), ne na uměle vytvořeném cvičném API.
 
 Všechny tři nástroje testují stejnou sadu 8 scénářů (`GET meta`,
-přihlášení se správným/špatným PINem, přepnutí oblíbené položky pro
-platného/neplatného uživatele, přijetí e-mailového tipu s platným/
+přihlášení se správným/špatným PINem, přepnutí oblíbené položky s relací
+z přihlášení a bez ní (do backendu v3.68 pro platného/neplatného
+uživatele), přijetí e-mailového tipu s platným/
 chybějícím tokenem a negativní test na neznámou akci) – stejné testy,
 tři různé nástroje, aby šlo srovnat jejich přístup, syntaxi a chování.
 
