@@ -15,7 +15,7 @@ sledovaný `minimatch` (BACKLOG, Testovací dluh).
 
 ```
 cd tests/mutace && npm ci && cd ../..         # jednou: instalace (pevné verze z package-lock.json)
-node tests/mutace/spustit.js --kriticke       # 10 kritických funkcí z POKRYTI.md, 448 mutantů, ~3 min
+node tests/mutace/spustit.js --kriticke       # 12 kritických funkcí z POKRYTI.md, 590 mutantů, ~3–10 min
 node tests/mutace/spustit.js --funkce parseCzDate_,apiToggle_
 node tests/mutace/spustit.js --rozsah 273-277 # řádky v kulturni_radar.gs
 node tests/mutace/spustit.js --vse            # celý backend, 5 378 mutantů, ~40 min
@@ -101,6 +101,11 @@ Workflow `.github/workflows/mutacni-testy.yml`:
 ale odstranění testů celé podskupiny pod něj spadne (ověřeno: bez testů dávky 3b-3 klesl `upsertEvents_` z 94,5 % na 90,4 %).
 Vyšší práh by padal kvůli mutantům, které testem opravit nejde; `high` 97 je jen hranice „zelené“ v reportu. Po opravě #48 (mutanty
 #352 až #354) a odstranění nedosažitelných obran se práh může zvednout; snižovat se nesmí. Pod prahem se doplňují testy.
+
+**Relace (4. 12. 2026, #99):** do kritické sady přibyly `vydatRelaci_` a `overitRelaci_` (590 mutantů, lokální běh 95,42 %, 563 zabitých,
+24 přeživších, 3 bez pokrytí). V relacích přežily dva mutanty v `overitRelaci_`: ověření, které by chybějící tajemství vytvořilo,
+zabíjí od téhož dne aserce „ověření nebere zámek“ v tabulce neplatných relací (ověřeno ručně); vynechání kontroly `if (!tajemstvi)`
+je ekvivalentní (HMAC s prázdným klíčem vyhodí výjimku a výsledek je stejný, relace neplatí).
 
 Pozor: ne každý odstraněný test skóre sníží. Test 3b-1 (zrušená akce) po doplnění 3b-5 nezabíjí nic, co by nezabil i 3b-5; skóre drží
 souhrn testů, ne jednotlivý test.

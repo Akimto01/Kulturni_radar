@@ -18,10 +18,12 @@
 - **`Index.html`** – frontend, běží jako statický web na **`kulturniradar.cz`**
   (Cloudflare Pages, napojené na GitHub repo). Volání serveru jdou přes funkci
   `gsr()`, která je přeloží na `fetch()` proti pevné `EXEC_URL`
-  (`sestavFetchPozadavek_`) — POST pro vše, co nese PIN/token (nepatří do
-  URL), GET pro čtení. Do v3.68 se stejný soubor zobrazoval i přímo na `/exec`
-  a `gsr()` tam volal nativní `google.script.run`; tahle větev
-  (`JE_V_APPS_SCRIPTU`) je od v3.68 mrtvý kód a odstraní se v dalším kroku #99.
+  (`sestavFetchPozadavek_`) – POST pro vše, co nese PIN, token nebo relaci
+  (nepatří do URL), GET pro veřejné čtení. Od v3.70 nesou akce pod profilem
+  relaci z přihlášení (jen v paměti stránky), odmítnutou relaci pozná
+  `jeNeplatnaRelace_` a appka nabídne nové přihlášení. Do v3.68 se stejný
+  soubor zobrazoval i přímo na `/exec` a `gsr()` tam volal nativní
+  `google.script.run`; tahle větev je od Index.html v3.70 odstraněná.
   Appka má **dva nezávislé nasazovací kanály**: `git push` aktualizuje
   frontend na `kulturniradar.cz`, `clasp deploy` (nebo ruční „Nová verze“)
   aktualizuje backend API na `/exec` – je snadné nasadit jen jeden a
@@ -228,7 +230,7 @@ maskable 512 a `apple-touch-icon` 180 leží v `apps-script/pwa/` a do kořene w
 kopíruje build příkaz Cloudflare Pages (viz PROVOZ.md). Ikony jsou dočasné, vygenerované
 z konceptu C (`Docs/aplikace/design/ikona-varianta-C.svg`), do finálního designu.
 `<meta name="theme-color">` je statický; odkazy na manifest a apple-touch-icon vkládá
-čistá funkce `pwaOdkazy_` **jen mimo Apps Script** (v `/exec` by se cesty nenačetly).
+čistá funkce `pwaOdkazy_` (do v3.69 jen mimo Apps Script, v `/exec` by se cesty nenačetly).
 **Bez service workeru záměrně:** Chrome na Androidu ho pro instalaci z menu od verze 108
 nevyžaduje a cache by mohla držet starou verzi appky. Další kroky (TWA, Google Play) v BACKLOGu, Cíl 2.
 

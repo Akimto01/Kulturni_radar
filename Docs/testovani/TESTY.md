@@ -91,8 +91,9 @@ stránka script.google.com        ← hlavní dokument (Google)
 ```
 
 Na statickém webu je `Index.html` přímo hlavním dokumentem. Most mezi
-oběma režimy v kódu appky je funkce `gsr()`: uvnitř Apps Scriptu volá
-`google.script.run`, mimo něj stejné volání převede na `fetch()`
+oběma režimy v kódu appky byla funkce `gsr()`: uvnitř Apps Scriptu volala
+`google.script.run`, mimo něj stejné volání převedla na `fetch()` (od
+Index.html v3.70 zbyla jen cesta přes `fetch()`)
 (podrobněji `Docs/aplikace/ARCHITEKTURA-APLIKACE.md`).
 
 Co z toho plyne pro testování:

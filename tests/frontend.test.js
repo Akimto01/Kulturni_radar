@@ -14,7 +14,7 @@ const f = nactiFrontendFunkce([
   'filtrovatNavstivenaPodleObdobi_', 'spocitatStatistikuNavstivenych_', 'spocitatDoporuceni_', 'jeNeoverena_', 'jeNeoverenaBezUrl_', 'sestavTextSdileni_', 'mapsUrl_',
   'klicMistoUkladani_', 'akceSeStejnymMistem_',
   'sestavFiltry_', 'pinVypadaPlatne_', 'sestavFetchPozadavek_',
-  'sestavNotifikace_', 'validovatNotifikaceKlient_', 'sestavPrihlasenehoUzivatele_',
+  'sestavNotifikace_', 'validovatNotifikaceKlient_', 'sestavPrihlasenehoUzivatele_', 'jeNeplatnaRelace_',
   'klicUlozenychChipu_', 'serializovatKategorie_', 'deserializovatKategorie_',
   'sestavOdkazNaAkci_', 'parsovatOdkazNaAkci_', 'sestavEventJsonLd_',
   'sestavOdkazNaVyber_', 'parsovatOdkazNaVyber_',
@@ -490,15 +490,15 @@ function shodneNapricRealmy(skutecne, ocekavane, zprava) {
 
 const EXEC = 'https://example.com/exec';
 
-test('v3.15: sestavFetchPozadavek_ – GET routy (meta, events, places, uzivatele)', () => {
+test('v3.15/v3.70: sestavFetchPozadavek_ – GET routy (meta, events bez relace, places, uzivatele)', () => {
   shodneNapricRealmy(f.sestavFetchPozadavek_('apiMeta', [], EXEC),
     { metoda: 'GET', url: EXEC + '?api=meta' });
-  const events = f.sestavFetchPozadavek_('apiEvents', ['Brno', true, 'rf-test'], EXEC);
+  const events = f.sestavFetchPozadavek_('apiEvents', ['Brno', true, ''], EXEC);
   assert.equal(events.metoda, 'GET');
   assert.ok(events.url.includes('api=events'));
   assert.ok(events.url.includes('profil=Brno'));
   assert.ok(events.url.includes('oznacene=1'));
-  assert.ok(events.url.includes('uzivatel=rf-test'));
+  assert.ok(!events.url.includes('uzivatel'), 'v3.70: GET events bez parametru uzivatel');
   const eventsBez = f.sestavFetchPozadavek_('apiEvents', ['', false, ''], EXEC);
   assert.ok(!eventsBez.url.includes('oznacene'), 'bez oznacene=1 když false');
   shodneNapricRealmy(f.sestavFetchPozadavek_('apiSeznamUzivatelu', [], EXEC),
@@ -518,27 +518,69 @@ test('v3.15: sestavFetchPozadavek_ – POST routy: PIN a token jdou v TĚLE, nik
   shodneNapricRealmy(login.telo, { akce: 'login', uzivatelId: 'vojta', pin: '1234' });
   assert.ok(!login.url.includes('1234'), 'PIN nesmí být v URL');
 
-  const toggle = f.sestavFetchPozadavek_('apiToggle', ['42', 'oblibene', 'vojta'], EXEC);
-  shodneNapricRealmy(toggle.telo, { akce: 'toggle', id: '42', typ: 'oblibene', uzivatelId: 'vojta' });
+  const toggle = f.sestavFetchPozadavek_('apiToggle', ['42', 'oblibene', 'rel-1'], EXEC);
+  shodneNapricRealmy(toggle.telo, { akce: 'toggle', id: '42', typ: 'oblibene', relace: 'rel-1' });
 
-  const filtry = f.sestavFetchPozadavek_('apiSetFiltry', ['vojta', { dojezd: '60 min' }], EXEC);
-  shodneNapricRealmy(filtry.telo, { akce: 'filtry', uzivatelId: 'vojta', filtry: { dojezd: '60 min' } });
+  const filtry = f.sestavFetchPozadavek_('apiSetFiltry', ['rel-1', { dojezd: '60 min' }], EXEC);
+  shodneNapricRealmy(filtry.telo, { akce: 'filtry', relace: 'rel-1', filtry: { dojezd: '60 min' } });
 
-  const najdi = f.sestavFetchPozadavek_('apiNajdiProUzivatele', ['vojta', 'tok-x'], EXEC);
-  shodneNapricRealmy(najdi.telo, { akce: 'najdi', uzivatelId: 'vojta', token: 'tok-x' });
+  const najdi = f.sestavFetchPozadavek_('apiNajdiProUzivatele', ['rel-1', 'tok-x'], EXEC);
+  shodneNapricRealmy(najdi.telo, { akce: 'najdi', relace: 'rel-1', token: 'tok-x' });
   assert.ok(!najdi.url.includes('tok-x'), 'token nesmí být v URL');
 
   const run = f.sestavFetchPozadavek_('apiSpustKontrolu', ['tok-y'], EXEC);
   shodneNapricRealmy(run.telo, { akce: 'run', token: 'tok-y' });
 
-  // v3.33 (krok E): notifikace – bez tohohle by google.script.run fungoval,
-  // ale statický frontend (Cloudflare Pages) by tiše dostal null a spadl.
+  // v3.33 (krok E): notifikace – bez překladu by frontend na Cloudflare Pages
+  // tiše dostal null a spadl.
   const notif = { kanaly: ['email'], email: 'a@b.cz', frekvenceDny: 7, obsah: ['kategorie'] };
-  const setNotif = f.sestavFetchPozadavek_('apiSetNotifikace', ['vojta', notif], EXEC);
-  shodneNapricRealmy(setNotif.telo, { akce: 'set-notifikace', uzivatelId: 'vojta', notifikace: notif });
+  const setNotif = f.sestavFetchPozadavek_('apiSetNotifikace', ['rel-1', notif], EXEC);
+  shodneNapricRealmy(setNotif.telo, { akce: 'set-notifikace', relace: 'rel-1', notifikace: notif });
 
-  const tema = f.sestavFetchPozadavek_('apiVygenerovatNtfyTema', ['vojta'], EXEC);
-  shodneNapricRealmy(tema.telo, { akce: 'vygenerovat-ntfy-tema', uzivatelId: 'vojta' });
+  const tema = f.sestavFetchPozadavek_('apiVygenerovatNtfyTema', ['rel-1'], EXEC);
+  shodneNapricRealmy(tema.telo, { akce: 'vygenerovat-ntfy-tema', relace: 'rel-1' });
+});
+
+test('v3.70: sestavFetchPozadavek_ – akce pod profilem posílají relaci v těle, nikdy ID profilu ani relaci v URL', () => {
+  const pripady = [
+    ['apiEvents', ['Brno', true, 'rel-1']],
+    ['apiToggle', ['42', 'oblibene', 'rel-1']],
+    ['apiToggleMisto', ['Sál', 'Brno', 'rel-1']],
+    ['apiSetFiltry', ['rel-1', {}]],
+    ['apiSetNotifikace', ['rel-1', {}]],
+    ['apiVygenerovatNtfyTema', ['rel-1']],
+    ['apiNajdiProUzivatele', ['rel-1', 'tok']],
+    ['apiKontakt', ['Jméno', 'Zpráva', '', 'rel-1']],
+  ];
+  for (const [fn, args] of pripady) {
+    const poz = f.sestavFetchPozadavek_(fn, args, EXEC);
+    assert.equal(poz.metoda, 'POST', fn);
+    assert.equal(poz.url, EXEC, fn + ': URL bez query');
+    assert.equal(poz.telo.relace, 'rel-1', fn);
+    assert.equal(poz.telo.uzivatelId, undefined, fn + ': ID profilu se neposílá');
+  }
+});
+
+test('v3.70: sestavFetchPozadavek_ – osobní events s relací jdou POSTem (akce events), profil a označené v těle', () => {
+  const poz = f.sestavFetchPozadavek_('apiEvents', ['Plzeň', true, 'rel-1'], EXEC);
+  shodneNapricRealmy(poz, { metoda: 'POST', url: EXEC, telo: { akce: 'events', profil: 'Plzeň', oznacene: true, relace: 'rel-1' } });
+  const bezProfilu = f.sestavFetchPozadavek_('apiEvents', [undefined, 0, 'rel-1'], EXEC);
+  shodneNapricRealmy(bezProfilu.telo, { akce: 'events', profil: '', oznacene: false, relace: 'rel-1' });
+});
+
+test('v3.70: sestavFetchPozadavek_ – kontakt bez přihlášení pošle prázdnou relaci (zpráva jde anonymně)', () => {
+  const poz = f.sestavFetchPozadavek_('apiKontakt', ['', 'Tip', '', ''], EXEC);
+  shodneNapricRealmy(poz.telo, { akce: 'kontakt', jmeno: '', zprava: 'Tip', email: '', relace: '' });
+});
+
+test('v3.70: jeNeplatnaRelace_ – jen ok:false s relace „neplatna“, ne podle textu hlášky', () => {
+  assert.equal(f.jeNeplatnaRelace_({ ok: false, relace: 'neplatna', error: 'cokoli' }), true);
+  assert.equal(f.jeNeplatnaRelace_({ ok: false, error: 'Přihlášení vypršelo' }), false, 'text hlášky nestačí');
+  assert.equal(f.jeNeplatnaRelace_({ ok: true, relace: 'neplatna' }), false);
+  assert.equal(f.jeNeplatnaRelace_({ ok: false, relace: 'jina' }), false);
+  assert.equal(f.jeNeplatnaRelace_({ relace: 'neplatna' }), false, 'chybějící ok není false');
+  assert.equal(f.jeNeplatnaRelace_(null), false);
+  assert.equal(f.jeNeplatnaRelace_(undefined), false);
 });
 
 test('v3.15: sestavFetchPozadavek_ – neznámá funkce vrací null (gsr vyhodí srozumitelnou chybu)', () => {
@@ -598,6 +640,15 @@ test('v3.33: sestavPrihlasenehoUzivatele_ – notifikace z odpovědi serveru se 
 test('v3.33: sestavPrihlasenehoUzivatele_ – chybějící notifikace v odpovědi → prázdný objekt, ne undefined/pád', () => {
   const vysledek = f.sestavPrihlasenehoUzivatele_({ id: 'vojta', jmeno: 'Vojta', filtry: {} });
   assert.equal(Object.keys(vysledek.notifikace).length, 0);
+});
+
+test('v3.70: sestavPrihlasenehoUzivatele_ – relace a její platnost z odpovědi loginu, bez nich prázdné', () => {
+  const s = f.sestavPrihlasenehoUzivatele_({ id: 'vojta', jmeno: 'Vojta', relace: 'rel-1', relacePlatnostDo: 1790000000000 });
+  assert.equal(s.relace, 'rel-1');
+  assert.equal(s.relacePlatnostDo, 1790000000000);
+  const bez = f.sestavPrihlasenehoUzivatele_({ id: 'vojta', jmeno: 'Vojta' });
+  assert.equal(bez.relace, '');
+  assert.equal(bez.relacePlatnostDo, 0);
 });
 
 // ---------------------------------------------------------------------------
@@ -1593,19 +1644,28 @@ test('v3.62: nactiAkce – zobrazený profil se nastaví jen z aktuální odpov�
 
 const EXEC_TEST_ = 'https://script.google.com/macros/s/X/exec';
 
-/** Kontext s gsrPresFetch_ a frontou HTTP odpovědí; zaznamenává volání. */
-function kontextFetch_(kody) {
-  const g = nactiFrontendFunkce(['gsrPresFetch_', 'lzeOpakovatPozadavek_', 'sestavFetchPozadavek_']);
+/** IDEMPOTENTNI_POST_AKCE_ je const (harness vytahuje jen funkce): čte se ze zdroje. */
+const IDEMPOTENTNI_ZE_ZDROJE_ = (() => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'apps-script', 'Index.html'), 'utf8');
+  return /const IDEMPOTENTNI_POST_AKCE_ = \[([^\]]*)\]/.exec(html)[1].match(/'[^']+'/g).map(x => x.slice(1, -1));
+})();
+
+/** Kontext s gsrPresFetch_ a frontou HTTP odpovědí; zaznamenává volání.
+ *  v3.70: odpoved = tělo JSON odpovědi; priNeplatneRelaci_ je zachytávací stub. */
+function kontextFetch_(kody, odpoved = { ok: true }) {
+  const g = nactiFrontendFunkce(['gsrPresFetch_', 'lzeOpakovatPozadavek_', 'sestavFetchPozadavek_', 'jeNeplatnaRelace_']);
   g.EXEC_URL = EXEC_TEST_;
-  g.IDEMPOTENTNI_POST_AKCE_ = ['filtry', 'set-notifikace'];
+  g.IDEMPOTENTNI_POST_AKCE_ = IDEMPOTENTNI_ZE_ZDROJE_;
   g.OPAKOVANI_PAUZA_MS_ = 0;
   g.setTimeout = (fn) => fn();
   g.volani = [];
+  g.neplatneRelace = [];
+  g.priNeplatneRelaci_ = (relace) => g.neplatneRelace.push(relace);
   const fronta = kody.slice();
   g.fetch = async (url, opts) => {
-    g.volani.push({ url, metoda: opts ? opts.method : 'GET' });
+    g.volani.push({ url, metoda: opts ? opts.method : 'GET', telo: opts ? opts.body : undefined });
     const kod = fronta.shift();
-    return { ok: kod === 200, status: kod, json: async () => ({ ok: true }) };
+    return { ok: kod === 200, status: kod, json: async () => odpoved };
   };
   return g;
 }
@@ -1639,7 +1699,7 @@ test('v3.63: GET – jiný kód než 404 se neopakuje', async () => {
 
 test('v3.63: POST přepínač ★/✓ (toggle) se při 404 neopakuje – druhý pokus by označení vrátil', async () => {
   const g = kontextFetch_([404, 200]);
-  await assert.rejects(() => g.gsrPresFetch_('apiToggle', ['akce-1', 'oblibene', 'vojta']), /HTTP 404/);
+  await assert.rejects(() => g.gsrPresFetch_('apiToggle', ['akce-1', 'oblibene', 'rel-1']), /HTTP 404/);
   assert.equal(g.volani.length, 1);
 });
 
@@ -1648,9 +1708,9 @@ test('v3.63: POST neidempotentní akce se při 404 neopakují (login, kontakt, k
     ['apiPrihlaseniUzivatele', ['vojta', '0000']],
     ['apiKontakt', ['Jméno', 'Zpráva', '', '']],
     ['apiSpustKontrolu', ['token']],
-    ['apiNajdiProUzivatele', ['vojta', 'token']],
-    ['apiVygenerovatNtfyTema', ['vojta']],
-    ['apiToggleMisto', ['Sál', 'Brno', 'vojta']],
+    ['apiNajdiProUzivatele', ['rel-1', 'token']],
+    ['apiVygenerovatNtfyTema', ['rel-1']],
+    ['apiToggleMisto', ['Sál', 'Brno', 'rel-1']],
   ];
   for (const [fn, args] of pripady) {
     const g = kontextFetch_([404, 200]);
@@ -1660,12 +1720,79 @@ test('v3.63: POST neidempotentní akce se při 404 neopakují (login, kontakt, k
 });
 
 test('v3.63: POST idempotentní zápis (filtry, notifikace) se při 404 jednou zopakuje', async () => {
-  for (const [fn, args] of [['apiSetFiltry', ['vojta', {}]], ['apiSetNotifikace', ['vojta', {}]]]) {
+  for (const [fn, args] of [['apiSetFiltry', ['rel-1', {}]], ['apiSetNotifikace', ['rel-1', {}]]]) {
     const g = kontextFetch_([404, 200]);
     const data = await g.gsrPresFetch_(fn, args);
     assert.equal(data.ok, true, fn);
     assert.equal(g.volani.length, 2, fn);
   }
+});
+
+test('v3.70: POST events (osobní čtení s relací) se při 404 jednou zopakuje, dvakrát 404 → chyba', async () => {
+  assert.ok(IDEMPOTENTNI_ZE_ZDROJE_.includes('events'), 'events patří do IDEMPOTENTNI_POST_AKCE_');
+  const g = kontextFetch_([404, 200]);
+  const data = await g.gsrPresFetch_('apiEvents', ['Brno', true, 'rel-1']);
+  assert.equal(data.ok, true);
+  assert.equal(g.volani.length, 2);
+  assert.ok(g.volani.every(v => v.metoda === 'POST' && v.url === EXEC_TEST_));
+  assert.equal(JSON.parse(g.volani[1].telo).akce, 'events', 'opakuje se stejný POST');
+  const g2 = kontextFetch_([404, 404, 200]);
+  await assert.rejects(() => g2.gsrPresFetch_('apiEvents', ['Brno', true, 'rel-1']), /HTTP 404/);
+  assert.equal(g2.volani.length, 2, 'jediné opakování');
+});
+
+test('v3.70: gsrPresFetch_ – odpověď s neplatnou relací předá poslanou relaci do priNeplatneRelaci_ a vrátí se beze změny', async () => {
+  const odmitnuti = { ok: false, relace: 'neplatna', error: 'Přihlášení vypršelo' };
+  const g = kontextFetch_([200], odmitnuti);
+  const data = await g.gsrPresFetch_('apiToggle', ['akce-1', 'oblibene', 'rel-stara']);
+  assert.equal(data, odmitnuti, 'volající dostane odpověď (vrátí optimistickou změnu)');
+  shodneNapricRealmy(g.neplatneRelace, ['rel-stara']);
+  assert.equal(g.volani.length, 1, 'akce se sama neopakuje');
+
+  const ok = kontextFetch_([200], { ok: true });
+  await ok.gsrPresFetch_('apiToggle', ['akce-1', 'oblibene', 'rel-1']);
+  const jinaChyba = kontextFetch_([200], { ok: false, error: 'akce s tímto ID nebyla nalezena' });
+  await jinaChyba.gsrPresFetch_('apiToggle', ['akce-1', 'oblibene', 'rel-1']);
+  assert.equal(ok.neplatneRelace.length + jinaChyba.neplatneRelace.length, 0, 'jiné odpovědi přihlášení neruší');
+});
+
+/** Kontext priNeplatneRelaci_ se zachycenými odhlasit_ a otevritLogin. */
+function kontextNeplatneRelace_(prihlaseny) {
+  const g = nactiFrontendFunkce(['priNeplatneRelaci_']);
+  g.prihlasenyUzivatel = prihlaseny;
+  g.kroky = [];
+  g.odhlasit_ = () => { g.kroky.push('odhlasit'); g.prihlasenyUzivatel = null; };
+  g.otevritLogin = (duvod) => g.kroky.push('login: ' + duvod);
+  return g;
+}
+
+test('v3.70: priNeplatneRelaci_ – odhlásí (anonymní zobrazení) a otevře login s důvodem', () => {
+  const g = kontextNeplatneRelace_({ id: 'vojta', relace: 'rel-1' });
+  g.priNeplatneRelaci_('rel-1');
+  assert.equal(g.kroky.length, 2);
+  assert.equal(g.kroky[0], 'odhlasit');
+  assert.match(g.kroky[1], /^login: Přihlášení vypršelo/);
+  assert.equal(g.prihlasenyUzivatel, null);
+});
+
+test('v3.70: priNeplatneRelaci_ – pozdní odpověď se starou relací nebo bez přihlášení nic nedělá', () => {
+  const novy = kontextNeplatneRelace_({ id: 'vojta', relace: 'rel-nova' });
+  novy.priNeplatneRelaci_('rel-stara');
+  novy.priNeplatneRelaci_('');
+  novy.priNeplatneRelaci_(undefined);
+  assert.equal(novy.kroky.length, 0, 'nově přihlášený profil zůstává');
+  const anonym = kontextNeplatneRelace_(null);
+  anonym.priNeplatneRelaci_('rel-1');
+  assert.equal(anonym.kroky.length, 0);
+});
+
+test('v3.70: Index.html – relace jen v paměti (ne localStorage, sessionStorage ani URL), žádný google.script.run', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'apps-script', 'Index.html'), 'utf8');
+  assert.doesNotMatch(html, /(localStorage|sessionStorage)\.setItem\([^)]*relace/i);
+  assert.doesNotMatch(html, /[?&]relace=/, 'relace nesmí do URL');
+  assert.doesNotMatch(html, /[?&]uzivatel=/, 'GET bez parametru uzivatel');
+  assert.doesNotMatch(html, /google\.script\.run\s*\./, 'větev pro Apps Script je pryč');
+  assert.doesNotMatch(html, /JE_V_APPS_SCRIPTU/);
 });
 
 // ---------------------------------------------------------------------------
@@ -1675,7 +1802,7 @@ test('v3.63: POST idempotentní zápis (filtry, notifikace) se při 404 jednou z
 // ---------------------------------------------------------------------------
 
 function kontextApi_() {
-  const g = nactiFrontendFunkce(['api', 'sestavFetchPozadavek_']);
+  const g = nactiFrontendFunkce(['api', 'sestavFetchPozadavek_', 'relaceUzivatele_']);
   g.prihlasenyUzivatel = null;
   g.volani = [];
   g.gsr = (fn, ...args) => { g.volani.push({ fn, args }); return Promise.resolve({}); };
@@ -1703,6 +1830,14 @@ test('v3.65: api → sestavFetchPozadavek_ – v URL je profil zakódovaný prá
   assert.doesNotMatch(poz.url, /%25/, 'žádné dvojité kódování (%25)');
 });
 
+test('v3.70: api – events posílá relaci přihlášeného profilu (anonym prázdnou), ne jeho ID', async () => {
+  const g = kontextApi_();
+  await g.api('events', 'profil=Brno');
+  g.prihlasenyUzivatel = { id: 'vojta', relace: 'rel-1' };
+  await g.api('events', 'profil=Brno');
+  shodneNapricRealmy(g.volani.map(v => v.args), [['Brno', true, ''], ['Brno', true, 'rel-1']]);
+});
+
 test('v3.65: api – město bez diakritiky a prázdný profil beze změny (regrese)', async () => {
   const g = kontextApi_();
   await g.api('events', 'profil=Brno');
@@ -1723,11 +1858,10 @@ function rozmeryPng_(soubor) {
   return [b.readUInt32BE(16), b.readUInt32BE(20)];
 }
 
-test('v3.67 pwaOdkazy_: mimo Apps Script manifest a apple-touch-icon, v Apps Scriptu nic', () => {
+test('v3.67/v3.70 pwaOdkazy_: manifest a apple-touch-icon (větev pro Apps Script zrušena v3.70)', () => {
   const f = nactiFrontendFunkce(['pwaOdkazy_']);
-  assert.deepEqual(JSON.parse(JSON.stringify(f.pwaOdkazy_(false))),
+  assert.deepEqual(JSON.parse(JSON.stringify(f.pwaOdkazy_())),
     [{ rel: 'manifest', href: '/manifest.webmanifest' }, { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' }]);
-  assert.equal(f.pwaOdkazy_(true).length, 0);
 });
 
 test('v3.67 manifest.webmanifest: povinná pole pro instalaci a ikony 192 a 512 včetně maskable', () => {

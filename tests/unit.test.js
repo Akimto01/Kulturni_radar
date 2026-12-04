@@ -6469,9 +6469,11 @@ function ssRelace_() {
   return fakeSpreadsheet(Object.assign(uzivateleListy_(), { AKCE: AKCE_LIST_T(), 'OZNAČENÍ': oznaceni }));
 }
 
-/** Kontext, který zachytává Logger.log (relace nesmí do logu). */
+/** Kontext, který zachytává Logger.log (relace nesmí do logu). Zámek je
+ *  povolený a zaznamenaný: ověření relace ho brát nesmí (tajemství vytváří
+ *  jen přihlášení). */
 function ctxRelace_(ss, volby = {}) {
-  const ctx = nactiRadar(Object.assign({ ss }, volby));
+  const ctx = nactiRadar(Object.assign({ ss, zamek: true }, volby));
   ctx.__logy = [];
   ctx.Logger = { log: (...a) => ctx.__logy.push(a.map(String).join(' ')) };
   return ctx;
@@ -6558,6 +6560,7 @@ test('#99 routePost_: neplatná relace u každé akce pod profilem → relace �
       assert.equal(odp.akce, undefined, zprava + ': žádná data');
       assert.equal(snimekStavu_(ctx, ss), pred, zprava + ': stav beze změny');
       assert.equal(ctx.__odeslaneEmaily.length, 0, zprava);
+      assert.equal(ctx.__zamek.tryLock.length, 0, zprava + ': ověření nevytváří tajemství (ani pod zámkem)');
       if (typeof relace === 'string' && relace.trim()) {
         assert.ok(!JSON.stringify(odp).includes(relace), zprava + ': relace není v odpovědi');
         assert.ok(!ctx.__logy.some(l => l.includes(relace)), zprava + ': relace není v logu');

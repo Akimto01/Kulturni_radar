@@ -1469,7 +1469,7 @@ Otevřít radar
     Počkat na data radaru
 
 Počkat na data radaru
-    [Documentation]    Data přicházejí asynchronně přes google.script.run → počkat
+    [Documentation]    Data přicházejí asynchronně (fetch na /exec) → počkat
     ...    na první chip (meta hotová) a první kartu (events hotové), jinak
     ...    testy běží proti prázdnému UI (race condition).
     Wait For Elements State    .chip >> nth=0     visible    timeout=20s

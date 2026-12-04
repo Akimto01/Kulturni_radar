@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Kulturní radar Index.html v3.69 – výběr města nepřesáhne šířku mobilu (defekt #96) -->
+<!-- Kulturní radar Index.html v3.70 – relace po přihlášení PINem: akce pod profilem posílají relaci (#99, krok 3) -->
 <html lang="cs">
 <head>
 <meta charset="utf-8">
@@ -1025,7 +1025,9 @@
   let filtrOblibenaMista = false;
   // v3.13: přihlášený uživatelský profil – JEN v paměti (rozhodnutí 7. 8. 2026:
   // PIN se zadává při každém vstupu na web, žádné localStorage přihlášení).
-  let prihlasenyUzivatel = null;    // { id, jmeno, filtry, notifikace } | null
+  // v3.70 (#99): relace z odpovědi loginu je taky jen tady, nikdy v localStorage
+  // ani v URL; odhlášení ji zahodí spolu s profilem.
+  let prihlasenyUzivatel = null;    // { id, jmeno, filtry, notifikace, relace, relacePlatnostDo } | null
   // v3.33: aktuální ntfy téma pro #filtry-dialog (mimo formulářová pole –
   // needitovatelné, jen zobrazené jako odkaz, viz validovatNotifikaceKlient_).
   let aktualniNtfyTema_ = '';
@@ -1119,7 +1121,30 @@
    *  apiPrihlaseniUzivatele_ – oddělené od event handleru přihlášení, ať jde
    *  otestovat, že se `notifikace` (na rozdíl od dřívějška) nezahodí. */
   function sestavPrihlasenehoUzivatele_(res) {
-    return { id: res.id, jmeno: res.jmeno, filtry: res.filtry || {}, notifikace: res.notifikace || {} };
+    return { id: res.id, jmeno: res.jmeno, filtry: res.filtry || {}, notifikace: res.notifikace || {},
+      relace: res.relace || '', relacePlatnostDo: res.relacePlatnostDo || 0 };   // v3.70 (#99)
+  }
+
+  /** PURE (v3.70, #99): odmítl server požadavek kvůli neplatné nebo vypršelé
+   *  relaci? Strojově čitelné pole `relace`, ne text hlášky. */
+  function jeNeplatnaRelace_(res) {
+    return !!res && res.ok === false && res.relace === 'neplatna';
+  }
+
+  /** v3.70 (#99): relace přihlášeného profilu pro akce pod profilem ('' = anonym). */
+  function relaceUzivatele_() {
+    return prihlasenyUzivatel ? prihlasenyUzivatel.relace : '';
+  }
+
+  /** v3.70 (#99): server odmítl relaci → zahodit přihlášení (appka přejde do
+   *  anonymního zobrazení) a otevřít login s důvodem. Akce se po přihlášení
+   *  sama neopakuje (★/✓ nejsou idempotentní), uživatel klikne znovu.
+   *  Reaguje jen na relaci, kterou drží aktuální přihlášení: pozdní odpověď
+   *  na požadavek se starou relací nesmí odhlásit nově přihlášený profil. */
+  function priNeplatneRelaci_(poslanaRelace) {
+    if (!prihlasenyUzivatel || !poslanaRelace || prihlasenyUzivatel.relace !== poslanaRelace) return;
+    odhlasit_();
+    otevritLogin('Přihlášení vypršelo, přihlas se prosím znovu.');
   }
 
   /** Základní kontrola PINu před odesláním: 4–8 znaků bez mezer. */
@@ -1128,26 +1153,22 @@
     return p.length >= 4 && p.length <= 8 && !/\s/.test(p);
   }
 
-  // ── Načtení dat: dvourežimový most na server (v3.15) ──────
-  // Uvnitř Apps Scriptu (dnešní /exec) existuje google.script.run – nativní
-  // bridge. Na statickém hostingu (GitHub Pages / kulturniradar.cz) ale
-  // neexistuje, tam se stejná volání překládají na fetch() proti EXEC_URL.
-  // Jeden Index.html tak beze změny funguje v obou prostředích.
+  // ── Načtení dat: most na server (v3.15) ──────────────────
+  // Volání serverových funkcí se překládají na fetch() proti EXEC_URL.
+  // v3.70 (#99): větev pro google.script.run zrušena, /exec od backendu v3.68
+  // appku nevrací a Index.html běží jen na kulturniradar.cz.
   const EXEC_URL = 'https://script.google.com/macros/s/AKfycbwwLACExWtRUULK5XX1bMD8SJiC6cBqAY-q99Flp3SLAEr4ejB4VnekFNH9yYnlOuJvRQ/exec';
-  const JE_V_APPS_SCRIPTU = typeof google !== 'undefined' && google.script && google.script.run;
 
-  /** PURE (v3.67, PWA): odkazy pro instalaci na plochu. Jen na kulturniradar.cz;
-   *  v Apps Scriptu cesty /manifest.webmanifest a ikony neexistují (vrátily by
-   *  chybu načtení manifestu). Soubory leží v apps-script/pwa/ a do kořene webu
-   *  je kopíruje build příkaz Cloudflare Pages (viz PROVOZ.md). */
-  function pwaOdkazy_(jeVAppsScriptu) {
-    if (jeVAppsScriptu) return [];
+  /** PURE (v3.67, PWA): odkazy pro instalaci na plochu. Soubory leží
+   *  v apps-script/pwa/ a do kořene webu je kopíruje build příkaz Cloudflare
+   *  Pages (viz PROVOZ.md). */
+  function pwaOdkazy_() {
     return [
       { rel: 'manifest', href: '/manifest.webmanifest' },
       { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
     ];
   }
-  pwaOdkazy_(JE_V_APPS_SCRIPTU).forEach(o => {
+  pwaOdkazy_().forEach(o => {
     const l = document.createElement('link');
     l.rel = o.rel;
     l.href = o.href;
@@ -1155,19 +1176,22 @@
   });
 
   /** PURE: přeloží volání serverové funkce na popis HTTP požadavku
-   *  ({metoda, url} pro GET, {metoda, url, telo} pro POST). PIN a token jdou
-   *  POSTem záměrně – nepatří do URL (historie prohlížeče, serverové logy).
-   *  Vrací null pro neznámou funkci. Bez fetch/DOM – testovatelné v Node. */
+   *  ({metoda, url} pro GET, {metoda, url, telo} pro POST). PIN, token
+   *  a relace jdou POSTem záměrně – nepatří do URL (historie prohlížeče,
+   *  serverové logy). v3.70 (#99): akce pod profilem nesou místo ID profilu
+   *  relaci z přihlášení; events s relací (osobní ★/✓) jdou POSTem, bez ní
+   *  GETem jen s veřejnými daty. Vrací null pro neznámou funkci. Bez
+   *  fetch/DOM – testovatelné v Node. */
   function sestavFetchPozadavek_(fn, args, execUrl) {
     const a = args || [];
     switch (fn) {
       case 'apiMeta':
         return { metoda: 'GET', url: execUrl + '?api=meta' };
       case 'apiEvents':
+        if (a[2]) return { metoda: 'POST', url: execUrl, telo: { akce: 'events', profil: a[0] || '', oznacene: !!a[1], relace: a[2] } };
         return { metoda: 'GET', url: execUrl + '?api=events'
           + '&profil=' + encodeURIComponent(a[0] || '')
-          + (a[1] ? '&oznacene=1' : '')
-          + '&uzivatel=' + encodeURIComponent(a[2] || '') };
+          + (a[1] ? '&oznacene=1' : '') };
       case 'apiPlaces':
         return { metoda: 'GET', url: execUrl + '?api=places&profil=' + encodeURIComponent(a[0] || '') };
       case 'apiSeznamUzivatelu':
@@ -1175,21 +1199,21 @@
       case 'apiPrihlaseniUzivatele':
         return { metoda: 'POST', url: execUrl, telo: { akce: 'login', uzivatelId: a[0], pin: a[1] } };
       case 'apiToggle':
-        return { metoda: 'POST', url: execUrl, telo: { akce: 'toggle', id: a[0], typ: a[1], uzivatelId: a[2] } };
+        return { metoda: 'POST', url: execUrl, telo: { akce: 'toggle', id: a[0], typ: a[1], relace: a[2] } };
       case 'apiToggleMisto':
-        return { metoda: 'POST', url: execUrl, telo: { akce: 'toggle-misto', misto: a[0], obec: a[1], uzivatelId: a[2] } };
+        return { metoda: 'POST', url: execUrl, telo: { akce: 'toggle-misto', misto: a[0], obec: a[1], relace: a[2] } };
       case 'apiSetFiltry':
-        return { metoda: 'POST', url: execUrl, telo: { akce: 'filtry', uzivatelId: a[0], filtry: a[1] } };
+        return { metoda: 'POST', url: execUrl, telo: { akce: 'filtry', relace: a[0], filtry: a[1] } };
       case 'apiSetNotifikace':
-        return { metoda: 'POST', url: execUrl, telo: { akce: 'set-notifikace', uzivatelId: a[0], notifikace: a[1] } };
+        return { metoda: 'POST', url: execUrl, telo: { akce: 'set-notifikace', relace: a[0], notifikace: a[1] } };
       case 'apiVygenerovatNtfyTema':
-        return { metoda: 'POST', url: execUrl, telo: { akce: 'vygenerovat-ntfy-tema', uzivatelId: a[0] } };
+        return { metoda: 'POST', url: execUrl, telo: { akce: 'vygenerovat-ntfy-tema', relace: a[0] } };
       case 'apiNajdiProUzivatele':
-        return { metoda: 'POST', url: execUrl, telo: { akce: 'najdi', uzivatelId: a[0], token: a[1] } };
+        return { metoda: 'POST', url: execUrl, telo: { akce: 'najdi', relace: a[0], token: a[1] } };
       case 'apiSpustKontrolu':
         return { metoda: 'POST', url: execUrl, telo: { akce: 'run', token: a[0] } };
-      case 'apiKontakt':
-        return { metoda: 'POST', url: execUrl, telo: { akce: 'kontakt', jmeno: a[0], zprava: a[1], email: a[2], uzivatelId: a[3] } };
+      case 'apiKontakt':   // relace volitelná: bez ní (nebo s neplatnou) jde zpráva anonymně
+        return { metoda: 'POST', url: execUrl, telo: { akce: 'kontakt', jmeno: a[0], zprava: a[1], email: a[2], relace: a[3] } };
       default:
         return null;
     }
@@ -1202,8 +1226,8 @@
   // nastaví hodnotu (opakování dá stejný výsledek). Přepínače ★/✓/🏛 by se
   // vrátily zpět, kontakt by poslal dva maily, kontrola by dvakrát
   // zaplatila AI, špatný PIN by se započítal dvakrát (limit v3.45) a ntfy
-  // téma by se vygenerovalo jiné.
-  const IDEMPOTENTNI_POST_AKCE_ = ['filtry', 'set-notifikace'];
+  // téma by se vygenerovalo jiné. v3.70: POST events je čtení (osobní ★/✓).
+  const IDEMPOTENTNI_POST_AKCE_ = ['filtry', 'set-notifikace', 'events'];
   const OPAKOVANI_PAUZA_MS_ = 800;
 
   /** PURE (v3.63): smí se požadavek po neúspěchu jednou zopakovat? */
@@ -1227,18 +1251,14 @@
       resp = await fetch(poz.url, opts);
     }
     if (!resp.ok) throw new Error('Server vrátil HTTP ' + resp.status);
-    return resp.json();
+    const data = await resp.json();
+    // v3.70 (#99): odmítnutá relace → odhlásit a nabídnout login; volající
+    // dostane odpověď beze změny (vrátí optimistickou změnu, chybu nehlásí).
+    if (jeNeplatnaRelace_(data)) priNeplatneRelaci_(poz.telo && poz.telo.relace);
+    return data;
   }
 
   function gsr(fn, ...args) {
-    if (JE_V_APPS_SCRIPTU) {
-      return new Promise((resolve, reject) => {
-        google.script.run
-          .withSuccessHandler(resolve)
-          .withFailureHandler(reject)
-          [fn](...args);
-      });
-    }
     return gsrPresFetch_(fn, args);
   }
 
@@ -1250,7 +1270,7 @@
     const profil = decodeURIComponent(param.replace('profil=', ''));
     if (endpoint === 'meta')   return gsr('apiMeta');
     if (endpoint === 'events') return gsr('apiEvents', profil, true,
-      prihlasenyUzivatel ? prihlasenyUzivatel.id : '');   // vždy i s označenými, filtrujeme v UI; ★/✓ per profil
+      relaceUzivatele_());   // vždy i s označenými, filtrujeme v UI; ★/✓ per profil (v3.70: z relace)
     if (endpoint === 'places') return gsr('apiPlaces', profil);
     throw new Error('Neznámý endpoint: ' + endpoint);
   }
@@ -1451,7 +1471,7 @@
     tlacitka.forEach(b => { b.disabled = true; });
     const chyba = document.getElementById('filtry-chyba');
     try {
-      const res = await gsr('apiVygenerovatNtfyTema', prihlasenyUzivatel.id);
+      const res = await gsr('apiVygenerovatNtfyTema', relaceUzivatele_());
       if (res && res.ok) {
         aktualniNtfyTema_ = res.ntfyTema;
         prihlasenyUzivatel.notifikace = Object.assign({}, prihlasenyUzivatel.notifikace, { ntfyTema: res.ntfyTema });
@@ -1490,7 +1510,7 @@
     btn.disabled = true;
     chyba.textContent = '';
     try {
-      const resFiltry = await gsr('apiSetFiltry', prihlasenyUzivatel.id, filtry);
+      const resFiltry = await gsr('apiSetFiltry', relaceUzivatele_(), filtry);
       if (!resFiltry || !resFiltry.ok) {
         chyba.textContent = (resFiltry && resFiltry.error) || 'Filtry se nepodařilo uložit.';
         return;
@@ -1499,7 +1519,7 @@
 
       // v3.33: druhé, nezávislé volání – selhání notifikací nesmí zahodit
       // už uložené filtry (dvě oddělené věci, viz schválený design kroku E).
-      const resNotif = await gsr('apiSetNotifikace', prihlasenyUzivatel.id, notifikace);
+      const resNotif = await gsr('apiSetNotifikace', relaceUzivatele_(), notifikace);
       if (!resNotif || !resNotif.ok) {
         chyba.textContent = (resNotif && resNotif.error) || 'Notifikace se nepodařilo uložit.';
         return;
@@ -1524,9 +1544,9 @@
       document.getElementById('filtry-kategorie').value,
       document.getElementById('filtry-dojezd').value);
     try {
-      const ulozeno = await gsr('apiSetFiltry', prihlasenyUzivatel.id, filtry);
+      const ulozeno = await gsr('apiSetFiltry', relaceUzivatele_(), filtry);
       if (!ulozeno || !ulozeno.ok) {
-        alert((ulozeno && ulozeno.error) || 'Filtry se nepodařilo uložit, hledání se nespustilo.');
+        if (!jeNeplatnaRelace_(ulozeno)) alert((ulozeno && ulozeno.error) || 'Filtry se nepodařilo uložit, hledání se nespustilo.');
         return;
       }
       prihlasenyUzivatel.filtry = filtry;
@@ -1550,13 +1570,13 @@
     fab.disabled = true;
     fab.textContent = 'Hledám pro ' + prihlasenyUzivatel.jmeno + '…';
     try {
-      const d = await gsr('apiNajdiProUzivatele', prihlasenyUzivatel.id, tok);
+      const d = await gsr('apiNajdiProUzivatele', relaceUzivatele_(), tok);
       if (d && d.ok) {
         fab.textContent = 'Nalezeno: ' + (d.nove || 0) + ' nových ✓';
         await nactiAkce(document.getElementById('profil-select').value || aktivniProfil);
         setTimeout(() => { fab.disabled = false; fab.textContent = 'Spustit kontrolu'; }, 8000);
       } else {
-        alert((d && d.error) || 'Hledání se nepodařilo.');
+        if (!jeNeplatnaRelace_(d)) alert((d && d.error) || 'Hledání se nepodařilo.');
         fab.disabled = false;
         fab.textContent = 'Spustit kontrolu';
         if (d && d.error && d.error.includes('token')) {
@@ -3409,14 +3429,14 @@
     probihaUkladani.add(id + ':' + typ);
     prekreslit();
     try {
-      const res = await gsr('apiToggle', id, typ, prihlasenyUzivatel ? prihlasenyUzivatel.id : '');
+      const res = await gsr('apiToggle', id, typ, relaceUzivatele_());
       if (res && res.ok) {
         a.oblibene = res.oblibene;
         a.navstivenoDne = res.navstivenoDne || '';
       } else {
         a.oblibene = puvodni.oblibene;
         a.navstivenoDne = puvodni.navstivenoDne;
-        alert((res && res.error) || 'Označení se nepodařilo uložit.');
+        if (!jeNeplatnaRelace_(res)) alert((res && res.error) || 'Označení se nepodařilo uložit.');
       }
     } catch (e) {
       a.oblibene = puvodni.oblibene;
@@ -3442,12 +3462,12 @@
     probihaUkladani.add(klic);
     prekreslit();
     try {
-      const res = await gsr('apiToggleMisto', a.misto, a.obec, prihlasenyUzivatel ? prihlasenyUzivatel.id : '');
+      const res = await gsr('apiToggleMisto', a.misto, a.obec, relaceUzivatele_());
       if (res && res.ok) {
         akceSeStejnymMistem_(vsechnaAkce, a).forEach(x => { x.mistoOblibene = res.oblibene; });
       } else {
         a.mistoOblibene = puvodni;
-        alert((res && res.error) || 'Označení místa se nepodařilo uložit.');
+        if (!jeNeplatnaRelace_(res)) alert((res && res.error) || 'Označení místa se nepodařilo uložit.');
       }
     } catch (e) {
       a.mistoOblibene = puvodni;
@@ -3538,7 +3558,7 @@
     btn.disabled = true;
     chyba.textContent = '';
     try {
-      const d = await gsr('apiKontakt', jmeno, zprava, email, prihlasenyUzivatel ? prihlasenyUzivatel.id : '');
+      const d = await gsr('apiKontakt', jmeno, zprava, email, relaceUzivatele_());
       if (d && d.ok) {
         chyba.classList.add('uspech');
         chyba.textContent = 'Díky, ozveme se!';
