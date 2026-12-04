@@ -63,6 +63,7 @@ souboru.
    tests/frontend-harness.js
    tests/robot/resources.robot
    tests/robot/api.robot
+   tests/robot/api-klicova-slova.robot
    tests/robot/frontend.robot
    .github/workflows/*.yml
    ```

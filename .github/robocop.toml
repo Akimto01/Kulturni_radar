@@ -15,6 +15,10 @@ ignore = [
     # Názvy testů: obsahují odkaz na verzi s tečkou („regrese v3.65“), aby šlo test dohledat
     # v CHANGELOGu; pravidlo zakazuje tečku v názvu testu.
     "NAME01",
+    # Resource soubory bez testů mají koncovku .robot (resources.robot, api-klicova-slova.robot):
+    # kontrola-architektury-testu.py a kontrola-nastroju.py procházejí jen *.robot, s koncovkou
+    # .resource by soubor vypadl z jejich kontroly. Pravidlo doporučuje .resource.
+    "MISC06",
 ]
 
 # Pořadí v testu: projekt dává všechna nastavení nahoru, [Tags] před [Documentation] a [Teardown]

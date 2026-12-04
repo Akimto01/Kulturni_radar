@@ -140,7 +140,8 @@ tests/
   mutace/                 # mutační testování Strykerem (vlastní package.json, spustit.js)
   robot/
     resources.robot       # sdílené proměnné: URL, testovací profil, timeouty, DATUM_RE
-    api.robot             # API kontrakt (RequestsLibrary)
+    api.robot             # API kontrakt (RequestsLibrary), jen testy
+    api-klicova-slova.robot  # klíčová slova API sady: čtení, POST s redirectem, přihlášení, relace
     frontend.robot        # E2E UI (Browser Library, Chromium) + sdílená klíčová slova
     requirements.txt      # připnuté verze RF knihoven
 cloudflare-worker/*.test.mjs   # testy workeru, samostatná sada
@@ -153,7 +154,8 @@ api-tests/                # cvičné sady SoapUI, Bruno, JMeter (výuka nástroj
 Odpovědnosti: **harness** odděluje testy od platformy (Google Apps Script), takže
 jednotkové testy nepotřebují síť ani Google. **resources.robot** drží vše, co se
 mění podle prostředí. **Testy** obsahují scénáře a aserce, **klíčová slova**
-opakované kroky (přihlášení, plný cyklus označení).
+opakované kroky (přihlášení, plný cyklus označení); API sada je má
+v `api-klicova-slova.robot`, E2E sada zatím přímo ve `frontend.robot`.
 
 Stav: **zavedeno.** Navrženo do budoucna: až E2E sada naroste zhruba na
 dvojnásobek, rozdělit `frontend.robot` podle oblastí, které už dnes odpovídají
