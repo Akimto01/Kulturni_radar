@@ -77,7 +77,10 @@ souboru.
    stejný počet testů jako v balíčku.
 3. Obsah `kulturni_radar.gs` → vložit do souboru **`Kulturní radar.gs`**
    v editoru (pozor: jiné jméno souboru v editoru než v repu — s
-   diakritikou a mezerou). `Index.html` → do `Index.html` (jméno sedí).
+   diakritikou a mezerou). Ruční postup v editoru je jen záloha za clasp
+   (sekce 6) a týká se jen `kulturni_radar.gs`. `Index.html` se do editoru
+   nevkládá: od backendu v3.68 běží jen na Cloudflare Pages a nasazuje ho
+   push do main (sekce 5, „Pravidlo pro krok 7“).
 4. **Spravovat implementace → Upravit aktivní implementaci → Nová verze.**
    Do pole **Popis** vyplnit aktuální `VERZE` (např. „v3.15") — jinak se
    Apps Scriptovo vlastní číslo implementace (`Verze N`, autoinkrement bez
@@ -234,6 +237,11 @@ ručně přes `-f run_id=<id>`, dokud artefakt neexpiruje (30 dní).
   část a klik zachytí hlavička. Klikat přes klíčové slovo „Kliknout na pin ve viditelné části mapy“. Na konec pohybu
   mapy čekat přes klid podpisu (transform panelu a pozice pinů), ne přes třídu `leaflet-zoom-anim`, kterou `flyTo`
   nedrží (#77).
+- **Bubblewrap (Android TWA, #80):** na Windows si stáhne 32bitové JDK, na kterém Gradle padá na nedostatek paměti.
+  `jdkPath` v konfiguraci Bubblewrapu proto ukazuje na 64bitový Temurin 17 přes junction s cestou bez mezer
+  (Bubblewrap cestu neuvozuje, `C:\Program Files\…` rozbije). `minSdkVersion` 24 vyžaduje `androidbrowserhelper`.
+  Při chybě podepisování se v chybovém výstupu může objevit heslo keystoru: výstup buildu nikam nekopírovat
+  (do chatu, issue ani commitu). Podrobnosti v `Docs/aplikace/PROVOZ.md`, sekce Android (TWA).
 
 ## 3. Sync CHANGELOG.md ↔ BACKLOG.md
 
@@ -358,6 +366,9 @@ informace v existující sekci), a (ii) pokud ano, navrhnout konkrétní
   spouštět až po zavření, jinak se falešný nález zapíše do #52 a odejde v notifikaci (stalo se u #57 a #63).
   V zadání zavření vždy uvést i odškrtnutí všech bodů checklistu v těle issue, jinak `kontrola-boardu.py` hlásí chybu
   (13. 11. 2026 u #76).
+- **Před zavřením issue najít v BACKLOGu všechny řádky s „→ issue #N“** (`grep -n "issue #N\b" Docs/BACKLOG.md`),
+  ne jen ten, který se zrovna upravuje: jedno issue může mít víc řádků a každý se přeškrtává zvlášť, jinak kontrola
+  boardu po zavření hlásí nesoulad.
 - **Čekání na CI:** `gh run list --commit $(git rev-parse HEAD)` s plným SHA; zkrácený hash nic nenajde (filtr API porovnává celý SHA), 16. 11. 2026 tři čekací smyčky doběhly naprázdno.
 - **WIP limit:** nejvýš 3 issues najednou In Progress (konstanta `WIP_LIMIT` v `kontrola-boardu.py`); víc je varování.
 - **Odhad u Todo:** issue ve stavu Todo nebo In Progress musí mít vyplněný Odhad (h), bez něj kontrola hlásí chybu. Todo jen pro vybrané na nejbližší práci
@@ -415,6 +426,9 @@ Doplňkově, kvůli prevenci zapomnění:
 - Bez uvedeného času se Claude na čas zeptá. Skript přijímá např. `60`, `90 min`, `1,5h`, `2:30`, `cca 3h`; `--test` ověří převod času.
 - Skript jen čte. Kandidáti: Termín dnes nebo po termínu, defekty P1 a P2, In Progress, defekty P3 po polovině lhůty, Todo podle
   Doporučeného pořadí, nejbližší fáze Backlogu; položky bez Odhadu nabídne zvlášť.
+- **Defekt s Termínem v budoucnu skript nenavrhne** (5. 12. 2026, #99): u defektu je Termín lhůta opravy, ale
+  `navrh-session.py` ho bere jako „nenavrhovat dřív“ a defekt skončí v seznamu „Naplánováno na později“. Při Startu
+  proto projít i tento seznam a defekty P1 a P2 z něj zařadit do plánu. Oprava skriptu je v BACKLOGu.
 
 ### Týdenní revize boardu (pondělí, ~15 min)
 
@@ -602,11 +616,14 @@ Udělej prosím:
 6. Commit s hláškou "[commit hláška v ~7 slovech, česky bez diakritiky]",
    `git show --stat` zvlášť (před pushem), `git push`, počkej na CI s plným
    SHA: Node testy a při změně backendu i Mutační testy (Stryker).
-7. Teprve když je CI celé zelené: [je-li apps-script/*.gs či Index.html
-   mezi soubory:] nasaď přes clasp (`clasp push -f` a `clasp deploy -i <ID
-   produkční implementace> --description "[vXX]"`, viz sekce 6), ověř
-   `?api=meta`, pak `robot --include smoke --outputdir vysledky tests/robot/`
-   (bez --variable BASE_URL, výchozí hodnota v resources.robot je produkce).
+7. Teprve když je CI celé zelené: [je-li apps-script/kulturni_radar.gs
+   mezi soubory:] nasaď backend přes clasp (`clasp push -f` a `clasp deploy
+   -i <ID produkční implementace> --description "[vXX]"`, viz sekce 6) a ověř
+   `?api=meta`. [je-li apps-script/Index.html mezi soubory:] frontend nasadil
+   už push do main (Cloudflare Pages), počkej, až kulturniradar.cz obsahuje
+   komentář s novou verzí Index.html. Pak `robot --include smoke --outputdir
+   vysledky tests/robot/` (bez --variable BASE_URL, výchozí hodnota
+   v resources.robot je produkce).
 8. Krátké shrnutí a finální commit hash.
 
 Před commitem mi ukaž diff, ať vidím přesně, co jde do gitu.
@@ -623,11 +640,19 @@ Od 8. 8. 2026 nasazuje Apps Script Claude Code přes clasp (sekce 6); ruční
 „Nová verze“ v editoru je jen záloha, kdyby clasp nefungoval.
 
 **Apps Script** (`/exec`, nasazuje clasp) a **Cloudflare Pages**
-(`kulturniradar.cz`, nasazuje `git push`) jsou **dva nezávislé nasazovací
-kanály**. Při změně Index.html je potřeba nasadit oba; změna jen
-backendu (`kulturni_radar.gs`) jde jen přes Apps Script. Prompt na to
-musí vždy upozornit (krok 7 výše), jinak hrozí přesně to, co se stalo
-8. 8. 2026: commit a push proběhly, appka na `kulturniradar.cz` se
+(`kulturniradar.cz`, nasazuje `git push` do main) jsou **dva nezávislé
+nasazovací kanály**, každý pro jeden soubor:
+
+- **Backend** (`kulturni_radar.gs`) jde jen přes clasp.
+- **Index.html** jde od backendu v3.68 (4. 12. 2026, #99) **jen přes Cloudflare
+  Pages**. `/exec` bez parametru `api` vrací jen text s odkazem na
+  kulturniradar.cz, žádné HTML, takže Index.html v Apps Scriptu nikdo nevidí.
+  `clasp push` ho sice nahraje (leží v `apps-script/`), ale na tom nezáleží.
+- **Změna obou:** když nový frontend potřebuje nový backend, nejdřív clasp
+  a hned potom push do main, jinak je pořadí jedno.
+
+Prompt na to musí vždy upozornit (krok 7 výše), jinak hrozí přesně to, co
+se stalo 8. 8. 2026: commit a push proběhly, appka na `kulturniradar.cz` se
 aktualizovala automaticky, zatímco Apps Script `/exec` zůstal na staré
 verzi, protože se na druhý kanál zapomnělo.
 
@@ -635,6 +660,34 @@ verzi, protože se na druhý kanál zapomnělo.
 v dashboardu (popis v `Docs/aplikace/PROVOZ.md`). Změny v dashboardu dělá Vojta
 nebo hlavní chat přes prohlížeč, ne Claude Code. Worker nasazuje Vojta:
 `npx wrangler login --browser=false`, odkaz otevřít v Chrome, pak `npx wrangler deploy`.
+
+### Bezpečnostní oprava ve veřejném repu (od 5. 12. 2026, vzor #99)
+Repo je veřejné: pushnutý commit s opravou ukazuje, co bylo zranitelné, dřív
+než je opravená produkce. Proto:
+
+1. **Commity jen lokálně** na větvi (např. `fix/99-relace`). Záloha mimo repo:
+   `git bundle create "$HOME/Documents/<název>.bundle" main..<větev>` a
+   `git bundle verify`; bundle nikam nenahrávat, po každém commitu obnovit.
+2. **Před pushem `clasp deployments`:** kromě produkční implementace a `@HEAD`
+   nesmí běžet žádná jiná implementace se starým kódem, jinak zůstane
+   zranitelná adresa i po opravě. Mazání implementací jen po schválení Vojtou.
+3. **Push až těsně před nasazením a bez přestávky**, v tomto pořadí:
+   - ověřit, že větev stojí na aktuálním `origin/main` (jinak rebase a znovu
+     Node testy), `git show --stat` všech commitů;
+   - push **větve** (ne main);
+   - zelené CI pro plný SHA: Node testy a Mutační testy (Stryker). Při pádu
+     nenasazovat a zastavit;
+   - `clasp push -f`, `clasp deploy -i <ID> --description "vXX"`, ověřit `?api=meta`;
+   - hned `git checkout main && git merge --ff-only <větev> && git push`
+     (Cloudflare Pages nasadí frontend) a počkat na novou verzi na kulturniradar.cz;
+   - ověřit opravu na produkci (bez vypisování tajných hodnot), pak RF na main
+     (`gh workflow run rf-tests.yml --ref main`), kontrola úniku musí být čistá;
+   - smazat větev (vzdálenou i lokální) a bundle.
+4. **Ve veřejných textech jen dopad, bez postupu zneužití:** issue, board,
+   CHANGELOG, zprávy commitů a HISTORIE-INCIDENTU neuvádějí akce, parametry
+   ani adresy, kterými šlo chybu zneužít. Technický popis patří do neveřejného
+   soupisu mimo repo (u #99 lokální návrh, do repa ani do issue nešel).
+   Totéž platí pro názvy testů v uzavíracím komentáři: popsat obsahem.
 
 ### Změna sestavy triggerů: setupTriggers ručně (od 18. 11. 2026)
 `clasp push` ani `clasp deploy` triggery nezakládají ani nemění. Když release
@@ -661,9 +714,9 @@ curl -sL "<URL>?api=meta"
 a v odpovědi přečíst pole `verze`; musí odpovídat nové `VERZE`
 v `kulturni_radar.gs`.
 
-### Změny Index.html: dva kanály a pořadí ověření
-Index.html běží na Cloudflare Pages (nasazuje `git push`) i v Apps Scriptu
-(nasazuje clasp). RF frontend testy jdou proti kulturniradar.cz, takže u
+### Změny Index.html: nasazení a pořadí ověření
+Index.html běží od backendu v3.68 jen na Cloudflare Pages (nasazuje `git
+push` do main). RF frontend testy jdou proti kulturniradar.cz, takže u
 změny frontendu musí commit + push proběhnout PŘED živými RF testy. Po
 pushi počkat, až https://kulturniradar.cz obsahuje komentář s novou verzí
 (`curl -sL https://kulturniradar.cz | grep -q "Index.html vX.YY"`,
@@ -1032,7 +1085,7 @@ aktuálně rozpracované/vybrané úkoly:**
 
 Od 27. 10. 2026: milníky = cíle z BACKLOG.md (Cíl 1–4), pole Odhad (h) a Termín. Zpětné uzavřené issues pro dokončenou práci jsou povolené jako dokumentace průběhu (schváleno 27. 10. 2026, poprvé pro v3.43–v3.65); nové nápady mimo Doporučené pořadí zůstávají jen v BACKLOGu (viz pravidlo výše).
 
-Na Vojtově stroji je aktivní účet gh pracovní cermakvoj-tesena (v repu jen READ, bez scope project). Pro práci s issues a boardem používat u každého příkazu GH_TOKEN=$(gh auth token --user Akimto01), globální účet nepřepínat.
+Na Vojtově stroji je aktivní účet gh pracovní cermakvoj-tesena (v repu jen READ, bez scope project). Pro práci s issues a boardem používat u každého příkazu GH_TOKEN=$(gh auth token --user Akimto01), globální účet nepřepínat. **Platí i po kompakci kontextu:** shrnutí konverzace pravidlo snadno vypustí a příkaz `gh` pak běží pod pracovním účtem (chybí oprávnění k zápisu a ke scope project). Prefix proto psát u každého `gh` i `git push` znovu, ne spoléhat na dřívější příkaz.
 
 Nastavení pohledů boardu (claude-in-chrome): po kliknutí na „Save view“ GitHub otevře potvrzovací dialog „Save display options … make it the default for everyone“, který se musí potvrdit tlačítkem „Save“ – Escape ho zruší a změna se tiše neuloží (27. 10. 2026 dvakrát). Změny pohledu (visibleFields, groupedBy, sumFields) jdou předvyplnit parametry v URL pohledu, pak stačí uložit. Uložení vždy ověřit znovunačtením čisté URL bez parametrů. V GitHub UI hledat prvky přes find, ne souřadnicemi – okno mění velikost a klik mine.
 
