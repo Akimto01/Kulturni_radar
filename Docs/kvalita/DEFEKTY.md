@@ -119,7 +119,7 @@ Správu boardu a BACKLOGu pro všechna issues (nejen bug) hlídá druhý skript 
 | [#78](https://github.com/Akimto01/Kulturni_radar/issues/78) | Test živosti ntfy falešně selhává v ručním běhu večer (ntfy.sh drží zprávy jen 12 h) | S4 | P3 | Automatický test (E2E nebo API) | Uzavřený |
 | [#79](https://github.com/Akimto01/Kulturni_radar/issues/79) | Zprávy z RF testu kontaktního formuláře se zpracovávají jako e-mailové tipy | S4 | P3 | Živá kontrola | Uzavřený |
 | [#96](https://github.com/Akimto01/Kulturni_radar/issues/96) | Vodorovný posun na mobilu (výběr města přesahuje okraj) | S4 | P2 | Živá kontrola | Uzavřený |
-| [#99](https://github.com/Akimto01/Kulturni_radar/issues/99) | Profily: zápisy a čtení označení nejsou chráněné přihlášením | S1 | P2 | Analýza nebo review | V opravě |
+| [#99](https://github.com/Akimto01/Kulturni_radar/issues/99) | Profily: zápisy a čtení označení nejsou chráněné přihlášením | S1 | P2 | Analýza nebo review | Uzavřený |
 
 #48 (29. 10. 2026) je první defekt založený formulářem `defekt.yml`, ne zpětnou klasifikací: nalezen čtením kódu při psaní tabulky triggerů v `PROVOZ.md` (#47). Opraveno v backendu v3.52 (3. 11. 2026) se třemi Node testy a uzavřeno po nasazení (`?api=meta` 3.52, smoke 11/11).
 
