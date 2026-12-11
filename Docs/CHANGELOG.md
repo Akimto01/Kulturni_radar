@@ -1,5 +1,10 @@
 # Changelog
 
+## Index.html v3.71: náhledový obrázek pro sociální sítě – 11. 12. 2026
+- **Index.html v3.71** (backend beze změny, nasazuje se jen přes Cloudflare Pages): odkaz na kulturniradar.cz má na sociálních sítích (LinkedIn, Facebook, X) náhledový obrázek místo šedé ikony. Nový soubor `apps-script/pwa/og-image.png` (1200×630, ikona aplikace a popis), build Pages ho kopíruje do kořene webu. V hlavičce přibyly `og:image` (s `og:image:width`, `og:image:height` a `og:image:alt`) a `twitter:image` s absolutní URL `https://kulturniradar.cz/og-image.png`, `twitter:card` je nově `summary_large_image`.
+- **Node testy** (frontend 226 → 227): meta tagy `og:image` a `twitter:image` s absolutní URL, `twitter:card` a neprázdný `og:image:alt`, soubor je PNG 1200×630 (rozměry z hlavičky IHDR) a sedí s `og:image:width` a `og:image:height`. Ověřeno negativně: test spadne bez `twitter:image`, s relativní URL, s jinou výškou v meta tagu, s `twitter:card` `summary`, s prázdným alt i bez souboru obrázku.
+- Docs: README (počty testů), ARCHITEKTURA-APLIKACE (indexace a sdílení), BACKLOG (odložený náhledový obrázek hotov).
+
 ## Testy: relace po přihlášení PINem v RF, kontrole úniku a cvičných API testech (#99, krok 4) – 4. 12. 2026
 - **RF API** (13 → 15): login testovacího profilu ověřuje relaci jen příznaky (tvar, platnost do 12 h), odmítnutý login relaci nevydá; nové regresní testy „Akce pod profilem bez relace je odmítnuta a nic nezapíše (v3.69)“ a „Osobní označení nejdou přečíst bez relace (v3.69)“. Stav označení se čte přes klíčové slovo „Načíst označení přes relaci“, které PIN, relaci i odpovědi drží v bloku Log Level NONE a vrací jen zúžený slovník.
 - **RF frontend** (54 → 55): „Odmítnutá relace vrátí appku na přihlášení a nic nezapíše (v3.70)“ podvrhne relaci v paměti stránky a ověří přihlášení s důvodem a nezměněnou ★ po novém přihlášení. Ostatní frontend testy se přihlašují přes UI, API s ID profilu napřímo nevolá žádný.

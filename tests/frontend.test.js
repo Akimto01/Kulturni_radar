@@ -1883,3 +1883,26 @@ test('v3.67 PWA ikony: každá ikona z manifestu i apple-touch-icon existuje a m
   }
   assert.deepEqual(rozmeryPng_(path.join(PWA_ADR, 'apple-touch-icon.png')), [180, 180]);
 });
+
+test('v3.71 náhled pro sociální sítě: og:image a twitter:image s absolutní URL, PNG 1200×630 sedí s meta tagy', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'apps-script', 'Index.html'), 'utf8');
+  const hlavicka = html.slice(0, html.indexOf('</head>'));
+  // Obsah meta tagu podle property (Open Graph) nebo name (Twitter); právě jeden výskyt.
+  const meta = (atribut, nazev) => {
+    const shody = [...hlavicka.matchAll(new RegExp('<meta ' + atribut + '="' + nazev.replace(/[.:]/g, '\\$&') + '" content="([^"]*)">', 'g'))];
+    assert.equal(shody.length, 1, 'meta ' + nazev + ' má být v hlavičce právě jednou');
+    return shody[0][1];
+  };
+  const URL_OBRAZKU = 'https://kulturniradar.cz/og-image.png';
+  assert.equal(meta('property', 'og:image'), URL_OBRAZKU);
+  assert.equal(meta('name', 'twitter:image'), URL_OBRAZKU);
+  assert.equal(meta('name', 'twitter:card'), 'summary_large_image');
+  assert.ok(meta('property', 'og:image:alt').trim(), 'og:image:alt je prázdný');
+  // Build Pages kopíruje apps-script/pwa/ do kořene webu, /og-image.png je tedy pwa/og-image.png.
+  const soubor = path.join(PWA_ADR, 'og-image.png');
+  assert.equal(fs.readFileSync(soubor).slice(12, 16).toString('latin1'), 'IHDR', 'první blok PNG není IHDR');
+  const [w, h] = rozmeryPng_(soubor);
+  assert.deepEqual([w, h], [1200, 630]);
+  assert.equal(meta('property', 'og:image:width'), String(w));
+  assert.equal(meta('property', 'og:image:height'), String(h));
+});

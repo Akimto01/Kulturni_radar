@@ -213,7 +213,9 @@ se do denní notifikace, aby každý běh RF nestál jedno AI volání a neděla
 
 ## Indexace pro crawlery a sdílení (Index.html, v3.57–3.58)
 
-Statické SEO/sdílecí meta tagy (description, Open Graph, Twitter Card),
+Statické SEO/sdílecí meta tagy (description, Open Graph, Twitter Card;
+od v3.71 i náhledový obrázek `og:image`/`twitter:image` 1200×630 z
+`apps-script/pwa/og-image.png`, build Pages ho kopíruje do kořene webu),
 favicon, `robots.txt`/`sitemap.xml` v repu a per-akce Schema.org Event
 JSON-LD při sdílení konkrétní akce — návrh a zjištění viz
 `Docs/audity/AUDIT-INDEXACE.md` (mj. že Cloudflare do každé zóny vkládá vlastní
