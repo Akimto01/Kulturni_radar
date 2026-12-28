@@ -1,8 +1,8 @@
 /**
  * KULTURNÍ RADAR – automatizace (Apps Script)
  * ============================================
- * Verze: 3.70 (28. 12. 2026) – časový rozpočet kontroly: záznam a notifikace před souřadnicemi, zbytek souřadnic doběhne později (#100)
- * (předchozí: 3.69 – relace po přihlášení PINem: akce pod profilem a čtení označení jen s platnou relací (#99, krok 2))
+ * Verze: 3.71 (28. 12. 2026) – hlášení nedoběhlé denní kontroly uvádí poslední fázi běhu (#100)
+ * (předchozí: 3.70 – časový rozpočet kontroly: záznam a notifikace před souřadnicemi, zbytek souřadnic doběhne později (#100))
  *
  * Co skript dělá:
  *  - Mimořádná kontrola: instalovatelný onEdit trigger hlídá KRITÉRIA!B11.
@@ -77,7 +77,7 @@ const COL_Y = 25;        // Profil lokality
  *  pole ani neposílá do apiEvents_ (ten čte přesně AKCE_COLS sloupců). */
 const COL_Z = 26;
 
-const VERZE = '3.70';       // jediný zdroj pravdy – hlásí se v ?api=meta
+const VERZE = '3.71';       // jediný zdroj pravdy – hlásí se v ?api=meta
 // v3.47: Sonnet 5.5 pro VŠECHNY běhy. Sonnet 4.6 je legacy a dražší ($3/$15
 // vs. $2/$10 za MTok). Haiku pro denní kontrolu (v3.27) ukončen: v září 25
 // z 30 běhů vrátilo 0 akcí, v říjnu 10 z 26 (viz CHANGELOG v3.47).
@@ -735,11 +735,13 @@ function dailyCheck() {
   const startMs = Date.now();   // v3.70 (#100): rozpočet se počítá od startu, včetně e-mailových tipů
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
-    sHlidanimUkonceni_(ss, 'DENNI_KONTROLA', 'denní kontrola', () => {
+    sHlidanimUkonceni_(ss, BEH_DENNI_KONTROLA, 'denní kontrola', () => {
+      zapsatFaziBehu_(BEH_DENNI_KONTROLA, 'označení proběhlých akcí');
       markPastEvents();
       // v3.29: fronta EMAIL_TIPY se zpracuje PŘED běžnou kontrolou, ať jsou obě
       // sady výsledků (email-tipy i běžně nalezené akce) v JEDNOM denním
       // reportu (viz runCheck_/notifyOk_) – ne ve dvou samostatných e-mailech.
+      zapsatFaziBehu_(BEH_DENNI_KONTROLA, 'e-mailové tipy');
       const emailTipyStats = zpracovatEmailTipy_(ss);
       runCheck_('denní kontrola', emailTipyStats, startMs);
     });
@@ -753,9 +755,12 @@ function dailyCheck() {
 // HLAVNÍ BĚH
 // ---------------------------------------------------------------------------
 
-// v3.70 (#100): 6. 12. 2026 geokódování po pomalé odpovědi AI vyčerpalo limit
-// 6 min a běh skončil bez záznamu i notifikace. Další místo se proto začne
-// dohledávat jen do 270 s od startu, 90 s zbývá na doběhnutí posledního.
+// v3.70 (#100): 6. 12. 2026 běh skončil na limitu 6 min bez záznamu i notifikace.
+// Jistá je jen jeho délka (AI 2:03, pak přes 4 min). Jestli uvázl zápis do AKCE,
+// nebo se tvrdým ukončením ztratily zápisy, které Apps Script dávkuje, z dat
+// rozhodnout nejde; při dalším výpadku to ukáže fáze běhu (v3.71).
+// Další místo se začne dohledávat jen do 270 s od startu, 90 s zbývá na
+// doběhnutí posledního.
 const KONTROLA_ROZPOCET_MS = 270 * 1000;
 
 /** PURE (v3.70): je kontrola ještě v časovém rozpočtu? */
@@ -814,6 +819,8 @@ function doplnitSouradnicePoKontrole_(ss, events, limitStarsich, beh) {
  *  souřadnice (Nominatim), které jediné smí rozpočet zkrátit. */
 function runCheck_(typKontroly, emailTipyStats, startMs) {
   const start = startMs === undefined ? Date.now() : startMs;
+  // v3.71: fáze jen u denní kontroly, ostatní běhy tvrdé ukončení nehlídají
+  const faze = nazev => { if (typKontroly === 'denní kontrola') zapsatFaziBehu_(BEH_DENNI_KONTROLA, nazev); };
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(5000)) {
     Logger.log('Jiný běh právě probíhá – končím.');
@@ -837,12 +844,16 @@ function runCheck_(typKontroly, emailTipyStats, startMs) {
       throw new Error('Pro profil "' + cfg.profil + '" nejsou v ZDROJÍCH žádné zdroje (ani VŠECHNY).');
     }
 
+    faze('AI');
     const tAi = Date.now();
     const events = callAnthropic_(cfg, zdroje, typKontroly);
+    faze('zápis do AKCE');
     const tZapis = Date.now();
     const stats = upsertEvents_(ss, cfg, events);
+    SpreadsheetApp.flush();   // v3.71: odložené zápisy se provedou (a změří) ještě v téhle fázi
     const casy = { ai: tZapis - tAi, zapis: Date.now() - tZapis };
 
+    faze('zápis do KONTROLY');
     const radek = logKontrola_(ss, typKontroly, cfg, stats, zdroje.length, vyberModelProKontrolu_(typKontroly));
     updateLokalita_(ss, cfg.profil, new Date());
 
@@ -853,9 +864,11 @@ function runCheck_(typKontroly, emailTipyStats, startMs) {
     }
 
     SpreadsheetApp.flush();   // v3.70: tvrdé ukončení později už zápisy neztratí
+    faze('notifikace');
     const zkraceno = !jeVRozpoctuKontroly_(Date.now() - start);
     notifyOk_(typKontroly, cfg, stats, now, emailTipyStats, zkraceno);
 
+    faze('souřadnice');
     // v3.44: denní kontrola dohledává i starší místa bez souřadnic
     doplnitSouradnicePoKontrole_(ss, events, typKontroly === 'denní kontrola' ? SOURADNICE_DENNI_LIMIT : 0,
       { startMs: start, radek: radek, casy: casy, zkraceno: zkraceno });
@@ -3100,26 +3113,50 @@ function prepocitatPocasi() {
  *  Properties značku se startem a po doběhnutí (i s výjimkou) ji smaže. Když
  *  další běh značku najde, předchozí nedoběhl: řádek do KONTROL a notifikace.
  *  Hlášení přijde až s dalším během, dřív to bez vlastního triggeru nejde.
- *  v3.70: dailyCheck ho používá bez zámku (běží jen z jednoho denního triggeru). */
+ *  v3.70: dailyCheck ho používá bez zámku (běží jen z jednoho denního triggeru).
+ *  v3.71: hlášení uvede i poslední fázi, pokud ji běh zapisoval (zapsatFaziBehu_). */
 function sHlidanimUkonceni_(ss, klic, popis, fn) {
   const props = PropertiesService.getScriptProperties();
   const znacka = 'BEH_' + klic;
+  const znackaFaze = znacka + '_FAZE';
   const predchozi = props.getProperty(znacka);
-  if (predchozi) nahlasitTvrdeUkonceni_(ss, popis, Number(predchozi));
+  if (predchozi) nahlasitTvrdeUkonceni_(ss, popis, Number(predchozi), props.getProperty(znackaFaze));
+  props.deleteProperty(znackaFaze);   // ať se fáze minulého běhu nepřičte tomuhle
   props.setProperty(znacka, String(Date.now()));
   try {
     return fn();
   } finally {
     props.deleteProperty(znacka);
+    props.deleteProperty(znackaFaze);
   }
+}
+
+/** v3.71 (#100): klíč značky denní kontroly pro sHlidanimUkonceni_ a zapsatFaziBehu_. */
+const BEH_DENNI_KONTROLA = 'DENNI_KONTROLA';
+
+/** v3.71 (#100): na začátku fáze zapíše do Script Properties „čas|název“ vedle
+ *  značky běhu (BEH_<klic>_FAZE). Script Properties se na rozdíl od Sheets
+ *  nedávkují, takže fáze přežije i tvrdé ukončení. Chyba nesmí shodit běh. */
+function zapsatFaziBehu_(klic, nazev) {
+  try {
+    PropertiesService.getScriptProperties().setProperty('BEH_' + klic + '_FAZE', Date.now() + '|' + nazev);
+  } catch (e) { Logger.log('Zápis fáze běhu selhal: ' + e); }
+}
+
+/** PURE (v3.71): „čas|název“ → věta do hlášení; '' když běh fázi nezapsal. */
+function popisFazeBehu_(faze, startMs) {
+  if (!faze) return '';
+  const [cas, nazev] = faze.split('|');
+  return ' Poslední fáze: ' + nazev + ' (začala ' + formatDate_(new Date(Number(cas))) + ', '
+    + Math.round((Number(cas) - startMs) / 1000) + ' s po startu).';
 }
 
 /** Zapíše do KONTROL řádek „běh ukončen limitem“ a pošle notifikaci. Chyba
  *  zápisu ani notifikace nesmí shodit nový běh. */
-function nahlasitTvrdeUkonceni_(ss, popis, startMs) {
+function nahlasitTvrdeUkonceni_(ss, popis, startMs, faze) {
   const zacal = isFinite(startMs) && startMs > 0 ? formatDate_(new Date(startMs)) : 'neznámo kdy';
   const text = 'Předchozí běh (' + popis + ') začal ' + zacal + ' a nedoběhl: '
-    + 'nejspíš ho ukončil limit 6 min Apps Scriptu.';
+    + 'nejspíš ho ukončil limit 6 min Apps Scriptu.' + popisFazeBehu_(faze, startMs);
   try {
     const sh = ss.getSheetByName(SHEET.KONTROLY);
     if (sh) sh.appendRow([formatDate_(new Date()), 'běh ukončen limitem', popis, 0, 0, 0, 0, 0, 0, 0, text, 'Apps Script automatizace']);

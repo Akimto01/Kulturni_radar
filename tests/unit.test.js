@@ -6744,8 +6744,8 @@ test('#99 vydatRelaci_: bez profilu nebo bez ID nic nevydá; podpis závisí na 
 });
 
 // ---------------------------------------------------------------------------
-// v3.70 (#100): časový rozpočet kontroly. 6. 12. 2026 geokódování po pomalé
-// odpovědi AI vyčerpalo limit 6 min a běh skončil bez záznamu a notifikace.
+// v3.70 (#100): časový rozpočet kontroly. 6. 12. 2026 běh skončil na limitu
+// 6 min bez záznamu a notifikace; kde přesně uvázl, z dat nejde rozhodnout.
 // ---------------------------------------------------------------------------
 
 /** Kontrola s řízenými hodinami: AI posune čas o v.aiMs, každý dotaz na Nominatim
@@ -6807,7 +6807,7 @@ test('v3.70 (#100): dailyCheck v rozpočtu – notifikace před souřadnicemi, j
   const zapis = f.ctx.upsertEvents_;
   f.ctx.upsertEvents_ = (...a) => { f.stav.cas += 5 * S_; return zapis(...a); };
   f.ctx.dailyCheck();
-  assert.equal(f.poradi.join(' > '), 'ai > flush > notifikace > nominatim > nominatim > nominatim');
+  assert.equal(f.poradi.join(' > '), 'ai > flush > flush > notifikace > nominatim > nominatim > nominatim');
   assert.match(f.dotazy[2], /^Zámek C/, 'starší místa až po nálezech');
   const radky = denniRadky_(f);
   assert.equal(radky.length, 1);
@@ -6857,7 +6857,7 @@ test('v3.70 (#100): rozpočet běží od startu dailyCheck, ne až od volání A
   assert.match(denniRadky_(f)[0][10], /AI 100 s, .*celkem od startu 270 s/);
 });
 
-test('v3.70 (#100): regrese 6. 12. – ukončení uprostřed geokódování: akce, záznam a notifikace už existují a jsou uložené', () => {
+test('v3.70 (#100): ukončení uprostřed geokódování: akce, záznam a notifikace už existují a jsou uložené', () => {
   const f = kontrolaSHodinami_({
     mista: ['Klub A'], aiMs: 123 * S_,
     nominatim: (dotaz, fix) => {
@@ -6924,4 +6924,77 @@ test('v3.70 (#100): prepocitatPocasi – souřadnice se dohledají před počas�
   f.ctx.prepocitatPocasi();
   assert.equal(f.poradi.join(' > '), 'nominatim > nominatim > pocasi');
   assert.equal(f.dotazy.map(d => d.split(',')[0]).join('|'), 'Zámek C|Zámek D');
+});
+
+// v3.71 (#100): fáze běhu ve Script Properties. Tvrdé ukončení nejde zachytit,
+// proto se kontroluje, co by po něm ve Script Properties zůstalo.
+
+test('v3.71 (#100): dailyCheck zapíše fázi na začátku každého kroku a po doběhnutí ji smaže', () => {
+  const f = kontrolaSHodinami_({ mista: ['Klub A'], aiMs: 40 * S_, nominatimMs: 2 * S_, startCas: 1000 * S_ });
+  const videno = [];
+  const sleduj = (obj, nazev, krok) => {
+    const puvodni = obj[nazev];
+    obj[nazev] = (...a) => { videno.push(krok + '=' + f.ctx.__props.BEH_DENNI_KONTROLA_FAZE); return puvodni(...a); };
+  };
+  sleduj(f.ctx, 'markPastEvents', 'proběhlé');
+  sleduj(f.ctx, 'zpracovatEmailTipy_', 'tipy');
+  sleduj(f.ctx, 'callAnthropic_', 'ai');
+  sleduj(f.ctx, 'upsertEvents_', 'akce');
+  sleduj(f.ctx.SpreadsheetApp, 'flush', 'flush');
+  sleduj(f.ctx, 'logKontrola_', 'kontroly');
+  sleduj(f.ctx, 'notifyOk_', 'notifikace');
+  sleduj(f.ctx, 'doplnitSouradnicePoKontrole_', 'souřadnice');
+  f.ctx.dailyCheck();
+  assert.equal(videno.join('\n'), [
+    'proběhlé=1000000|označení proběhlých akcí',
+    'tipy=1000000|e-mailové tipy',
+    'ai=1000000|AI',
+    'akce=1040000|zápis do AKCE',
+    'flush=1040000|zápis do AKCE',
+    'kontroly=1040000|zápis do KONTROLY',
+    'flush=1040000|zápis do KONTROLY',
+    'notifikace=1040000|notifikace',
+    'souřadnice=1040000|souřadnice',
+  ].join('\n'));
+  assert.equal('BEH_DENNI_KONTROLA_FAZE' in f.ctx.__props, false);
+});
+
+test('v3.71 (#100): hlášení nedoběhlé kontroly uvede poslední fázi a čas jejího začátku v KONTROLÁCH i notifikaci', () => {
+  const start = new Date(2026, 11, 6, 8, 36, 46).getTime();
+  const f = kontrolaSHodinami_({ mista: ['Sál'], aiMs: 40 * S_, startCas: start + 24 * 3600 * S_ });
+  f.ctx.__props.BEH_DENNI_KONTROLA = String(start);
+  f.ctx.__props.BEH_DENNI_KONTROLA_FAZE = (start + 123 * S_) + '|zápis do AKCE';
+  f.ctx.dailyCheck();
+  const veta = 'Poslední fáze: zápis do AKCE (začala 6. 12. 2026 8:38, 123 s po startu).';
+  const radek = f.kontroly.rows.find(rad => rad[1] === 'běh ukončen limitem');
+  assert.ok(radek[10].endsWith('Apps Scriptu. ' + veta), radek[10]);
+  const mail = f.ctx.__odeslaneEmaily.find(m => m.predmet === 'Běh nedoběhl: denní kontrola');
+  assert.ok(mail.telo.includes(veta), mail.telo);
+});
+
+test('v3.71 (#100): fáze se smaže i po výjimce a fáze minulého běhu se novému nepřičte', () => {
+  const chyba = pripravKontrolu_({ fronta: [anthropicResp({ error: 'boom' }, 500)] });
+  assert.throws(() => chyba.ctx.dailyCheck(), /Anthropic API vrátilo 500/);
+  assert.equal('BEH_DENNI_KONTROLA_FAZE' in chyba.ctx.__props, false);
+
+  const ctx = nactiRadar({ properties: { BEH_TEST: '1000', BEH_TEST_FAZE: '2000|stará' } });
+  let behem = 'nespuštěno';
+  ctx.sHlidanimUkonceni_(fakeSpreadsheet({ KONTROLY: [[]] }), 'TEST', 'test', () => { behem = ctx.__props.BEH_TEST_FAZE; });
+  assert.equal(behem, undefined);
+});
+
+test('v3.71 (#100): běh bez zapsané fáze ji v hlášení neuvádí', () => {
+  const ss = fakeSpreadsheet({ KONTROLY: [[]] });
+  const ctx = nactiRadar({ properties: { BEH_TEST: '1000' } });
+  ctx.sHlidanimUkonceni_(ss, 'TEST', 'test', () => {});
+  assert.match(ss.getSheetByName('KONTROLY').rows[1][10], /limit 6 min Apps Scriptu\.$/);
+});
+
+test('v3.71 (#100): mimořádná kontrola fázi nezapisuje; výpadek Script Properties při zápisu fáze běh neshodí', () => {
+  const f = kontrolaSHodinami_({ mista: ['Sál'], aiMs: 40 * S_ });
+  f.ctx.runCheck_('mimořádná kontrola (menu)');
+  assert.equal('BEH_DENNI_KONTROLA_FAZE' in f.ctx.__props, false);
+
+  const vypadek = nactiRadar({ propertiesThrows: true });
+  assert.doesNotThrow(() => vypadek.zapsatFaziBehu_('TEST', 'AI'));
 });

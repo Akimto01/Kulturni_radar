@@ -1,5 +1,17 @@
 # Changelog
 
+## Backend v3.71: fáze běhu denní kontroly v hlášení o nedoběhnutí (#100) – 28. 12. 2026
+### Oprava popisu příčiny z v3.70
+- U výpadku 6. 12. je jistá jen délka běhu (AI 2:03, pak přes 4 minuty do limitu). Že čas spotřebovalo dohledávání souřadnic, doložené není. V AKCE ani v SOUŘADNICÍCH není z 6. a 13. 12. po denní kontrole Brna žádná stopa. Jestli uvázl zápis do AKCE, nebo se po tvrdém ukončení ztratily nezapsané změny (Apps Script zápisy dávkuje, v3.70 proto přidala `flush`), z dat rozhodnout nejde. Při dalším výpadku to ukáže fáze běhu.
+### Změněno
+- **Fáze běhu:** denní kontrola zapíše na začátku každé fáze do Script Properties její název a čas (`BEH_DENNI_KONTROLA_FAZE`): označení proběhlých akcí, e-mailové tipy, AI, zápis do AKCE, zápis do KONTROLY, notifikace, souřadnice. Po doběhnutí i po výjimce se smaže.
+- **Hlášení o nedoběhlém běhu** (řádek „běh ukončen limitem“ v KONTROLÁCH i notifikace) uvede poslední fázi, čas jejího začátku a kolik sekund to bylo po startu.
+- **`SpreadsheetApp.flush()` i hned po zápisu do AKCE:** odložené zápisy se provedou ještě ve fázi „zápis do AKCE“, takže fáze i čas „zápis akcí“ v poznámce odpovídají skutečnosti.
+- Triggery beze změny, `setupTriggers` se nespouští.
+### Testy
+- **+5 Node testů (backend 532 → 537, celkem 759 → 764):** fáze na začátku každého kroku a její smazání, fáze v hlášení v KONTROLÁCH i notifikaci, smazání po výjimce a oddělení od minulého běhu, hlášení bez zapsané fáze, mimořádná kontrola bez fáze a výpadek Script Properties. Pokrytí řádků 94,16 %, baseline zvýšena z 94,12 %.
+- Docs: README (počty, pokrytí), ARCHITEKTURA-TESTU (D3), PROVOZ (jak poznat selhání).
+
 ## Backend v3.70: časový rozpočet denní kontroly (#100) – 28. 12. 2026
 ### Chyba
 - Denní kontrola 6. 12. skončila na limitu 6 minut Apps Scriptu bez řádku v KONTROLÁCH a bez notifikace (AI odpověděla po 2:03, zpracování 13 akcí pak trvalo přes 4 minuty); 13. 12. chyběl záznam znovu, log se nedochoval. Dohledávání souřadnic (Nominatim, jednotky sekund na místo) běželo před záznamem a notifikací a nemělo časový rozpočet. Jestli 6. 12. zdržoval Nominatim, nebo zápis do tabulky, z logu nejde poznat, proto se časy fází nově zapisují.

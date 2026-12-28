@@ -36,7 +36,7 @@ Documentation is in Czech.*
 
 | Úroveň | Nástroj | Počet | Kdy běží |
 |---|---|---|---|
-| Jednotkové testy backendu (logika Apps Scriptu přes vlastní harness, bez Googlu) | `node:test` | 532 | každý push (CI) |
+| Jednotkové testy backendu (logika Apps Scriptu přes vlastní harness, bez Googlu) | `node:test` | 537 | každý push (CI) |
 | Jednotkové testy frontendu (čisté funkce z `Index.html`) | `node:test` | 227 | každý push (CI) |
 | Kontrola syntaxe a klíčových slov RF sady (dry run) | Robot Framework | 70 | každý push (CI) |
 | E2E testy proti produkci: frontend + API kontrakt | Robot Framework + Browser Library (Playwright), RequestsLibrary | 55 + 15 | týdně (CI) a smoke po každém nasazení |
@@ -45,7 +45,7 @@ Documentation is in Czech.*
 
 Počty v této tabulce hlídá CI (skript `.github/scripts/kontrola-poctu-testu.py` v jobu `rf-dryrun`): při rozdílu proti repu workflow selže.
 
-Pokrytí řádků backendu jednotkovými testy: 94,12 % (k 28. 12. 2026, měří CI v jobu `node-testy` a hlídá práh: pokles pod baseline v `.github/scripts/baseline-pokryti.json` shodí CI, ratchet, #38). Pokrytí frontendu (`node tests/pokryti-frontendu.js`, k 29. 10. 2026): 98,9 % řádků ve vykrojených funkcích (57 ze 113), 25,3 % celého skriptu `Index.html`, protože zbytek pokrývají jen E2E testy.
+Pokrytí řádků backendu jednotkovými testy: 94,16 % (k 28. 12. 2026, měří CI v jobu `node-testy` a hlídá práh: pokles pod baseline v `.github/scripts/baseline-pokryti.json` shodí CI, ratchet, #38). Pokrytí frontendu (`node tests/pokryti-frontendu.js`, k 29. 10. 2026): 98,9 % řádků ve vykrojených funkcích (57 ze 113), 25,3 % celého skriptu `Index.html`, protože zbytek pokrývají jen E2E testy.
 
 Ukázka běhu nezapisujících E2E testů proti produkci (filtry, kalendář a mapa, záznam Browser Library zpomalený 1,5×, 29. 11. 2026):
 
