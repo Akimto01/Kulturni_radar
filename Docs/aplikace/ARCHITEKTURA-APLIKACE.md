@@ -64,8 +64,14 @@
 
 ```
 trigger → readCriteria_ → readSources_ → callAnthropic_ → upsertEvents_
-        → zajistitSouradniceProAkce_ → logKontrola_ → updateLokalita_ → notifyOk_/notifyFail_
+        → logKontrola_ → updateLokalita_ → notifyOk_/notifyFail_ → doplnitSouradnicePoKontrole_
 ```
+
+Souřadnice (Nominatim) jsou od v3.70 (#100) až za záznamem a notifikací a jako
+jediné mají časový rozpočet: další místo se začne dohledávat jen do 270 s od
+startu běhu. Do poznámky řádku v KONTROLÁCH se nakonec připíšou časy fází
+a případné zkrácení. Co se nestihne, dohledá další denní kontrola nebo
+`prepocitatPocasi`.
 
 Denní kontrola (`dailyCheck`) navíc PŘED `runCheck_` zpracuje frontu
 `EMAIL_TIPY` (`zpracovatEmailTipy_`), aby oba zdroje nových akcí (AI hledání
@@ -133,7 +139,8 @@ odeslání, jen sestaví obsah (viz Notifikace níže).
 výše. `aktualizujPocasi_` běží od v3.59 ve vlastním triggeru `prepocitatPocasi`
 (neděle 22:00, čtvrtek 11:00, #81; dřív v běhu sledovaných měst) a pro každou budoucí akci
 dopočítá/aktualizuje stav (souřadnice z cache SOUŘADNICE → od v3.60 jen met.no,
-~9 dní dopředu, dál NA; Open-Meteo z Apps Scriptu trvale vracelo 429, #81) — výsledek pak `readEventsApi_` připojí
+~9 dní dopředu, dál NA; Open-Meteo z Apps Scriptu trvale vracelo 429, #81; od v3.70
+`prepocitatPocasi` napřed nejvýš 2 min dohledává chybějící souřadnice míst, #100) – výsledek pak `readEventsApi_` připojí
 ke každé akci pro frontend (mapa/karty), bez dalšího volání za běhu.
 
 ## Stálá místa

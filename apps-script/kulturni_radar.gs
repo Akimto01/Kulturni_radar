@@ -1,8 +1,8 @@
 /**
  * KULTURNÍ RADAR – automatizace (Apps Script)
  * ============================================
- * Verze: 3.69 (4. 12. 2026) – relace po přihlášení PINem: akce pod profilem a čtení označení jen s platnou relací (#99, krok 2)
- * (předchozí: 3.68 – /exec bez parametru api vrací jen text s odkazem na kulturniradar.cz, žádnou HTML stránku (#99, krok 0))
+ * Verze: 3.70 (28. 12. 2026) – časový rozpočet kontroly: záznam a notifikace před souřadnicemi, zbytek souřadnic doběhne později (#100)
+ * (předchozí: 3.69 – relace po přihlášení PINem: akce pod profilem a čtení označení jen s platnou relací (#99, krok 2))
  *
  * Co skript dělá:
  *  - Mimořádná kontrola: instalovatelný onEdit trigger hlídá KRITÉRIA!B11.
@@ -77,7 +77,7 @@ const COL_Y = 25;        // Profil lokality
  *  pole ani neposílá do apiEvents_ (ten čte přesně AKCE_COLS sloupců). */
 const COL_Z = 26;
 
-const VERZE = '3.69';       // jediný zdroj pravdy – hlásí se v ?api=meta
+const VERZE = '3.70';       // jediný zdroj pravdy – hlásí se v ?api=meta
 // v3.47: Sonnet 5.5 pro VŠECHNY běhy. Sonnet 4.6 je legacy a dražší ($3/$15
 // vs. $2/$10 za MTok). Haiku pro denní kontrolu (v3.27) ukončen: v září 25
 // z 30 běhů vrátilo 0 akcí, v říjnu 10 z 26 (viz CHANGELOG v3.47).
@@ -732,15 +732,17 @@ function onEditInstallable(e) {
 
 /** Denní běh (časový trigger). */
 function dailyCheck() {
+  const startMs = Date.now();   // v3.70 (#100): rozpočet se počítá od startu, včetně e-mailových tipů
   try {
-    markPastEvents();
-    // v3.29: fronta EMAIL_TIPY se zpracuje PŘED běžnou kontrolou, ať jsou obě
-    // sady výsledků (email-tipy i běžně nalezené akce) v JEDNOM denním
-    // reportu (viz runCheck_/notifyOk_) – ne ve dvou samostatných e-mailech.
-    const emailTipyStats = zpracovatEmailTipy_(SpreadsheetApp.getActiveSpreadsheet());
-    runCheck_('denní kontrola', emailTipyStats);
-    // v3.44: dohledat souřadnice u akcí, kterým chybí (vlastní try/catch uvnitř).
-    doplnitChybejiciSouradnice_(SpreadsheetApp.getActiveSpreadsheet(), SOURADNICE_DENNI_LIMIT);
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    sHlidanimUkonceni_(ss, 'DENNI_KONTROLA', 'denní kontrola', () => {
+      markPastEvents();
+      // v3.29: fronta EMAIL_TIPY se zpracuje PŘED běžnou kontrolou, ať jsou obě
+      // sady výsledků (email-tipy i běžně nalezené akce) v JEDNOM denním
+      // reportu (viz runCheck_/notifyOk_) – ne ve dvou samostatných e-mailech.
+      const emailTipyStats = zpracovatEmailTipy_(ss);
+      runCheck_('denní kontrola', emailTipyStats, startMs);
+    });
   } catch (err) {
     notifyFail_('Denní kontrola selhala', err);
     throw err;
@@ -751,11 +753,67 @@ function dailyCheck() {
 // HLAVNÍ BĚH
 // ---------------------------------------------------------------------------
 
+// v3.70 (#100): 6. 12. 2026 geokódování po pomalé odpovědi AI vyčerpalo limit
+// 6 min a běh skončil bez záznamu i notifikace. Další místo se proto začne
+// dohledávat jen do 270 s od startu, 90 s zbývá na doběhnutí posledního.
+const KONTROLA_ROZPOCET_MS = 270 * 1000;
+
+/** PURE (v3.70): je kontrola ještě v časovém rozpočtu? */
+function jeVRozpoctuKontroly_(uplynuloMs) {
+  return uplynuloMs < KONTROLA_ROZPOCET_MS;
+}
+
+/** PURE (v3.70): text do poznámky v KONTROLÁCH: délky fází v ms (casy = {ai,
+ *  zapis, souradnice, celkem}) a případné zkrácení rozpočtem. */
+function sestavPoznamkuCasu_(casy, zkraceno, nedohledano) {
+  const s = ms => Math.round(ms / 1000) + ' s';
+  return 'Časy: AI ' + s(casy.ai) + ', zápis akcí ' + s(casy.zapis) + ', souřadnice ' + s(casy.souradnice)
+    + ', celkem od startu ' + s(casy.celkem) + '.'
+    + (zkraceno ? ' Zkráceno časovým rozpočtem, nedohledané souřadnice: ' + nedohledano + '.' : '');
+}
+
+/** v3.70: připíše text do poznámky (sloupec K) řádku v KONTROLÁCH. Chyba
+ *  nesmí shodit běh, řádek už je zapsaný. */
+function doplnitPoznamkuKontroly_(ss, radek, text) {
+  try {
+    const bunka = ss.getSheetByName(SHEET.KONTROLY).getRange(radek, 11);
+    bunka.setValue(bunka.getValue() + ' ' + text);
+  } catch (e) { Logger.log('Doplnění poznámky v KONTROLÁCH selhalo: ' + e); }
+}
+
+/** v3.70 (#100): poslední a jediná odložitelná část kontroly. Dohledá souřadnice
+ *  nálezů a pak až `limitStarsich` starších míst, dokud je běh v rozpočtu, a do
+ *  poznámky v KONTROLÁCH připíše časy fází. Společná cache = místo, které
+ *  Nominatim nenašel, se v témže běhu nezkouší podruhé. Zbytek dohledá další
+ *  denní kontrola nebo prepocitatPocasi. Chyba tady nesmí shodit kontrolu.
+ *  beh = { startMs, radek, casy: {ai, zapis}, zkraceno }. */
+function doplnitSouradnicePoKontrole_(ss, events, limitStarsich, beh) {
+  const t0 = Date.now();
+  const nedohledane = new Set();
+  try {
+    const volby = {
+      cache: souradniceMapy_(readSouradnice_(ss)),
+      smiPokracovat: () => jeVRozpoctuKontroly_(Date.now() - beh.startMs),
+      nedohledane: nedohledane,
+    };
+    zajistitSouradniceProAkce_(ss, events, volby);
+    if (limitStarsich) doplnitChybejiciSouradnice_(ss, limitStarsich, volby);
+  } catch (e) { Logger.log('doplnitSouradnicePoKontrole_ selhalo: ' + e); }
+  const ted = Date.now();
+  const casy = { ai: beh.casy.ai, zapis: beh.casy.zapis, souradnice: ted - t0, celkem: ted - beh.startMs };
+  doplnitPoznamkuKontroly_(ss, beh.radek,
+    sestavPoznamkuCasu_(casy, beh.zkraceno || nedohledane.size > 0, nedohledane.size));
+}
+
 /** v3.29: emailTipyStats je volitelný ({celkem, ok, chyba, nelzeOverit} z
  *  zpracovatEmailTipy_) – jen dailyCheck ho předává, ostatní volání
  *  (mimořádná kontrola, sledovaná města, osobní hledání) ho vynechávají a
- *  notifyOk_ pak sekci s email-tipy do reportu vůbec nepřidá. */
-function runCheck_(typKontroly, emailTipyStats) {
+ *  notifyOk_ pak sekci s email-tipy do reportu vůbec nepřidá.
+ *  v3.70 (#100): startMs = start celého běhu (dailyCheck), jinak začátek
+ *  runCheck_. Pořadí: AI, AKCE, KONTROLY, LOKALITY, notifikace a teprve potom
+ *  souřadnice (Nominatim), které jediné smí rozpočet zkrátit. */
+function runCheck_(typKontroly, emailTipyStats, startMs) {
+  const start = startMs === undefined ? Date.now() : startMs;
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(5000)) {
     Logger.log('Jiný běh právě probíhá – končím.');
@@ -779,11 +837,13 @@ function runCheck_(typKontroly, emailTipyStats) {
       throw new Error('Pro profil "' + cfg.profil + '" nejsou v ZDROJÍCH žádné zdroje (ani VŠECHNY).');
     }
 
+    const tAi = Date.now();
     const events = callAnthropic_(cfg, zdroje, typKontroly);
+    const tZapis = Date.now();
     const stats = upsertEvents_(ss, cfg, events);
-    zajistitSouradniceProAkce_(ss, events);
+    const casy = { ai: tZapis - tAi, zapis: Date.now() - tZapis };
 
-    logKontrola_(ss, typKontroly, cfg, stats, zdroje.length, vyberModelProKontrolu_(typKontroly));
+    const radek = logKontrola_(ss, typKontroly, cfg, stats, zdroje.length, vyberModelProKontrolu_(typKontroly));
     updateLokalita_(ss, cfg.profil, new Date());
 
     const now = new Date();
@@ -792,7 +852,13 @@ function runCheck_(typKontroly, emailTipyStats) {
       krit.getRange(KRIT.CHECKBOX).setValue(false);
     }
 
-    notifyOk_(typKontroly, cfg, stats, now, emailTipyStats);
+    SpreadsheetApp.flush();   // v3.70: tvrdé ukončení později už zápisy neztratí
+    const zkraceno = !jeVRozpoctuKontroly_(Date.now() - start);
+    notifyOk_(typKontroly, cfg, stats, now, emailTipyStats, zkraceno);
+
+    // v3.44: denní kontrola dohledává i starší místa bez souřadnic
+    doplnitSouradnicePoKontrole_(ss, events, typKontroly === 'denní kontrola' ? SOURADNICE_DENNI_LIMIT : 0,
+      { startMs: start, radek: radek, casy: casy, zkraceno: zkraceno });
   } finally {
     lock.releaseLock();
   }
@@ -2765,15 +2831,21 @@ function zajistitSouradnice_(ss, misto, obec, cache) {
 /** Po každém běhu kontroly proaktivně doplní souřadnice pro lokality nově
  *  nalezených/aktualizovaných akcí – na POZADÍ (je to trigger, nikdo nečeká),
  *  takže frontend při běžném načtení stránky čte jen hotovou cache, nikdy
- *  negeokóduje synchronně za uživatele. Chyba tady nesmí shodit celou kontrolu. */
-function zajistitSouradniceProAkce_(ss, events) {
+ *  negeokóduje synchronně za uživatele. Chyba tady nesmí shodit celou kontrolu.
+ *  v3.70: volby (nepovinné) = { cache, smiPokracovat, nedohledane } – sdílená
+ *  cache, funkce rozpočtu volaná před každým místem mimo cache a Set, kam se
+ *  přidají klíče míst, na která nezbyl čas. */
+function zajistitSouradniceProAkce_(ss, events, volby) {
   try {
-    const cache = souradniceMapy_(readSouradnice_(ss));
+    const v = volby || {};
+    const cache = v.cache || souradniceMapy_(readSouradnice_(ss));
     const zpracovano = new Set();
     events.forEach(ev => {
       const klic = klicSouradnic_(ev.misto, ev.obec);
       if (!klic || zpracovano.has(klic)) return;
       zpracovano.add(klic);
+      if (cache.has(klic)) return;
+      if (v.smiPokracovat && !v.smiPokracovat()) { v.nedohledane.add(klic); return; }
       zajistitSouradnice_(ss, ev.misto, ev.obec, cache);
     });
   } catch (e) { Logger.log('zajistitSouradniceProAkce_ selhalo: ' + e); }
@@ -2808,16 +2880,22 @@ function vyberLokalityBezSouradnic_(data, cache, dnes) {
 /** v3.44: denní pokus dohledat souřadnice u budoucích akcí, kterým chybí –
  *  dřív se geokódovalo jen pro akce z právě proběhlého běhu, takže lokalita,
  *  která jednou neprošla, zůstala bez pinu i počasí navždy. Max `limit`
- *  lokalit na běh. Chyba tady nesmí shodit denní kontrolu. Vrací počet doplněných. */
-function doplnitChybejiciSouradnice_(ss, limit) {
+ *  lokalit na běh. Chyba tady nesmí shodit denní kontrolu. Vrací počet doplněných.
+ *  v3.70: volby stejné jako u zajistitSouradniceProAkce_ (nepovinné). */
+function doplnitChybejiciSouradnice_(ss, limit, volby) {
   try {
+    const v = volby || {};
     const sh = ss.getSheetByName(SHEET.AKCE);
     if (!sh || sh.getLastRow() < 2) return 0;
     const data = sh.getRange(2, 1, sh.getLastRow() - 1, AKCE_COLS).getValues();
     const dnes = new Date(); dnes.setHours(0, 0, 0, 0);
-    const cache = souradniceMapy_(readSouradnice_(ss));
+    const cache = v.cache || souradniceMapy_(readSouradnice_(ss));
     let doplneno = 0;
     vyberLokalityBezSouradnic_(data, cache, dnes).slice(0, limit).forEach(k => {
+      if (v.smiPokracovat && !v.smiPokracovat()) {
+        if (v.nedohledane) v.nedohledane.add(klicSouradnic_(k.misto, k.obec));
+        return;
+      }
       if (zajistitSouradnice_(ss, k.misto, k.obec, cache)) doplneno++;
     });
     return doplneno;
@@ -2990,17 +3068,28 @@ function logKontrolaPocasi_(ss, pocetChyb, diag) {
   } catch (e) { Logger.log('Log do KONTROL (počasí) selhal: ' + e); }
 }
 
+// v3.70 (#100): dohledání míst bez souřadnic před přepočtem počasí.
+const POCASI_DOHLEDANI_LIMIT = 30;                // míst na běh
+const POCASI_DOHLEDANI_ROZPOCET_MS = 120 * 1000;  // pak se další místo nezačne, zbytek běhu má počasí
+
 /** v3.59 (#81 krok 1): obsluha triggeru přepočtu počasí (neděle 22:00,
  *  čtvrtek 11:00). Vlastní běh s vlastním limitem 6 min, nezávislý na AI
  *  části. Sdílí zámek se sledovanými městy, ať nepřepisují AKCE a POČASÍ
  *  souběžně; když je zámek obsazený ani po 30 s, běh skončí a počasí
- *  přepočítá příští trigger. */
+ *  přepočítá příští trigger.
+ *  v3.70 (#100): napřed dohledá souřadnice míst, na která v denní kontrole
+ *  nezbyl čas, ať z nich počasí rovnou vychází. */
 function prepocitatPocasi() {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) { Logger.log('prepocitatPocasi: jiný běh právě probíhá – končím.'); return; }
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
-    sHlidanimUkonceni_(ss, 'POCASI', 'přepočet počasí', () => aktualizujPocasi_(ss));
+    sHlidanimUkonceni_(ss, 'POCASI', 'přepočet počasí', () => {
+      const t0 = Date.now();
+      doplnitChybejiciSouradnice_(ss, POCASI_DOHLEDANI_LIMIT,
+        { smiPokracovat: () => Date.now() - t0 < POCASI_DOHLEDANI_ROZPOCET_MS });
+      aktualizujPocasi_(ss);
+    });
   } finally {
     lock.releaseLock();
   }
@@ -3010,7 +3099,8 @@ function prepocitatPocasi() {
  *  zachytit (try/finally neproběhne). Běh si proto pod zámkem zapíše do Script
  *  Properties značku se startem a po doběhnutí (i s výjimkou) ji smaže. Když
  *  další běh značku najde, předchozí nedoběhl: řádek do KONTROL a notifikace.
- *  Hlášení přijde až s dalším během, dřív to bez vlastního triggeru nejde. */
+ *  Hlášení přijde až s dalším během, dřív to bez vlastního triggeru nejde.
+ *  v3.70: dailyCheck ho používá bez zámku (běží jen z jednoho denního triggeru). */
 function sHlidanimUkonceni_(ss, klic, popis, fn) {
   const props = PropertiesService.getScriptProperties();
   const znacka = 'BEH_' + klic;
@@ -4277,6 +4367,8 @@ function zajistitHlavickuSpotreby_(sh) {
   }
 }
 
+/** Zapíše řádek o kontrole do KONTROL a vrátí jeho číslo (v3.70, pro
+ *  doplnitPoznamkuKontroly_). */
 function logKontrola_(ss, typ, cfg, stats, pocetZdroju, model) {
   const sh = ss.getSheetByName(SHEET.KONTROLY);
 
@@ -4303,12 +4395,14 @@ function logKontrola_(ss, typ, cfg, stats, pocetZdroju, model) {
     'Apps Script automatizace',
     spotreba.vstup, spotreba.vystup, spotreba.hledani,   // v3.47: M–O
   ]);
+  return sh.getLastRow();
 }
 
 /** emailTipyStats: volitelné {celkem, ok, chyba, nelzeOverit} ze
  *  zpracovatEmailTipy_ (viz runCheck_) – jen dailyCheck ho posílá, jiné typy
- *  běhů sekci v reportu vůbec nemají. */
-function notifyOk_(typ, cfg, stats, when, emailTipyStats) {
+ *  běhů sekci v reportu vůbec nemají.
+ *  zkraceno (v3.70, #100): rozpočet došel ještě před souřadnicemi. */
+function notifyOk_(typ, cfg, stats, when, emailTipyStats, zkraceno) {
   const title = (typ.indexOf('mimořádná') === 0 ? 'Mimořádná kontrola dokončena' :
                  typ.indexOf('denní') === 0 ? 'Denní kontrola dokončena' :
                  'Kontrola dokončena');
@@ -4341,6 +4435,7 @@ function notifyOk_(typ, cfg, stats, when, emailTipyStats) {
       ? ' (' + emailTipyStats.ok + ' zpracováno, ' + emailTipyStats.nelzeOverit + ' nešlo ověřit, ' + emailTipyStats.chyba + ' chyba)'
       : ''));
   }
+  if (zkraceno) lines.push('Zkráceno: běh vyčerpal časový rozpočet, souřadnice míst doplní další běh.');
   try {
     lines.push('Kompletní přehled: ' + SpreadsheetApp.getActiveSpreadsheet().getUrl());
   } catch (e) { /* odkaz je jen bonus */ }

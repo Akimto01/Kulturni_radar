@@ -1,5 +1,20 @@
 # Changelog
 
+## Backend v3.70: časový rozpočet denní kontroly (#100) – 28. 12. 2026
+### Chyba
+- Denní kontrola 6. 12. skončila na limitu 6 minut Apps Scriptu bez řádku v KONTROLÁCH a bez notifikace (AI odpověděla po 2:03, zpracování 13 akcí pak trvalo přes 4 minuty); 13. 12. chyběl záznam znovu, log se nedochoval. Dohledávání souřadnic (Nominatim, jednotky sekund na místo) běželo před záznamem a notifikací a nemělo časový rozpočet. Jestli 6. 12. zdržoval Nominatim, nebo zápis do tabulky, z logu nejde poznat, proto se časy fází nově zapisují.
+### Změněno
+- **Pořadí v `runCheck_`:** AI, zápis do AKCE, řádek v KONTROLÁCH, LOKALITY, `SpreadsheetApp.flush()`, notifikace a teprve potom souřadnice.
+- **Rozpočet 270 s od startu `dailyCheck`** (včetně e-mailových tipů; `jeVRozpoctuKontroly_`), u mimořádné kontroly od jejího začátku. Kontroluje se před každým místem.
+- **Poznámka v KONTROLÁCH** dostane po souřadnicích časy fází (AI, zápis akcí, souřadnice, celkem) a při zkrácení počet nedohledaných míst. Notifikace zkrácení uvede, jen když rozpočet došel ještě před jejím odesláním.
+- **Dohledání nálezů a starších míst** sdílí cache (`doplnitSouradnicePoKontrole_`), takže nenalezené místo se v běhu nezkouší dvakrát. Starší místa se nově dohledávají pod zámkem kontroly, při obsazeném zámku se přeskočí.
+- **`prepocitatPocasi`** před počasím dohledá chybějící souřadnice (nejvýš 30 míst, další místo jen do 120 s).
+- **`dailyCheck`** běží přes `sHlidanimUkonceni_`: tvrdé ukončení ohlásí další běh. Když limit vyprší už během AI nebo zápisu do AKCE, záznam nevznikne a výpadek hlásí watchdog.
+- Triggery beze změny, `setupTriggers` se nespouští.
+### Testy
+- **+14 Node testů (backend 518 → 532, celkem 745 → 759)** s řízenými hodinami: hranice rozpočtu, vyčerpání po AI, uprostřed nálezů a u starších míst, rozpočet od startu včetně tipů, stav při ukončení uprostřed geokódování (regrese 6. 12.), nedoběhnutý předchozí běh, nenalezené místo jen jednou, mimořádná kontrola, chyby čtení souřadnic a doplnění poznámky, souřadnice před počasím. 13 ručních mutací, každou zachytí aspoň jeden test. Pokrytí řádků 94,12 %, baseline zvýšena z 93,99 %.
+- Docs: README (počty, pokrytí), ARCHITEKTURA-TESTU (D3), ARCHITEKTURA-APLIKACE, PROVOZ, DEFEKTY; BACKLOG: nová položka „Pamatovat si nenalezená místa (Nominatim)“.
+
 ## Index.html v3.71: náhledový obrázek pro sociální sítě – 11. 12. 2026
 - **Index.html v3.71** (backend beze změny, nasazuje se jen přes Cloudflare Pages): odkaz na kulturniradar.cz má na sociálních sítích (LinkedIn, Facebook, X) náhledový obrázek místo šedé ikony. Nový soubor `apps-script/pwa/og-image.png` (1200×630, ikona aplikace a popis), build Pages ho kopíruje do kořene webu. V hlavičce přibyly `og:image` (s `og:image:width`, `og:image:height` a `og:image:alt`) a `twitter:image` s absolutní URL `https://kulturniradar.cz/og-image.png`, `twitter:card` je nově `summary_large_image`.
 - **Node testy** (frontend 226 → 227): meta tagy `og:image` a `twitter:image` s absolutní URL, `twitter:card` a neprázdný `og:image:alt`, soubor je PNG 1200×630 (rozměry z hlavičky IHDR) a sedí s `og:image:width` a `og:image:height`. Ověřeno negativně: test spadne bez `twitter:image`, s relativní URL, s jinou výškou v meta tagu, s `twitter:card` `summary`, s prázdným alt i bez souboru obrázku.

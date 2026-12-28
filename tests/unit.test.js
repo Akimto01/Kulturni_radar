@@ -6742,3 +6742,186 @@ test('#99 vydatRelaci_: bez profilu nebo bez ID nic nevydá; podpis závisí na 
   const ctx2 = nactiRadar({ ss });
   shodneNapricRealmy(ctx2.overitRelaci_(ss, relaceTest_(ctx2, ss, 'žluťoučký')), { ok: true, uzivatelId: 'žluťoučký' });
 });
+
+// ---------------------------------------------------------------------------
+// v3.70 (#100): časový rozpočet kontroly. 6. 12. 2026 geokódování po pomalé
+// odpovědi AI vyčerpalo limit 6 min a běh skončil bez záznamu a notifikace.
+// ---------------------------------------------------------------------------
+
+/** Kontrola s řízenými hodinami: AI posune čas o v.aiMs, každý dotaz na Nominatim
+ *  o v.nominatimMs (odpověď podle v.nominatim(dotaz), výchozí nalezeno). v.mista =
+ *  místa nálezů z AI, v.starsi = místa starších akcí v AKCE. Pořadí kroků v `poradi`. */
+function kontrolaSHodinami_(v) {
+  const zitra = czDatum_(pridatDny_(new Date(), 1));
+  const starsi = (v.starsi || []).map((misto, i) => {
+    const radek = radekAkce_(czDatum_(pridatDny_(new Date(), 5 + i)));
+    radek[0] = 'starsi-' + i; radek[4] = 'Starší ' + misto; radek[5] = misto;
+    return radek;
+  });
+  const f = pripravKontrolu_({ akce: starsi, zamek: v.zamek });
+  const stav = { cas: v.startCas || 0 };
+  const poradi = [];
+  const dotazy = [];
+  const nalezy = v.mista.map((misto, i) => ({
+    id: 'n' + i, datum_od: zitra, nazev: ['Koncert', 'Výstava', 'Jarmark', 'Divadlo'][i], misto, obec: 'Brno', kategorie: 'koncerty', stav: 'potvrzeno',
+  }));
+  f.ctx.__Date.now = () => stav.cas;
+  f.ctx.UrlFetchApp = { fetch: (url) => {
+    let odpoved;
+    if (url === 'https://api.anthropic.com/v1/messages') {
+      poradi.push('ai');
+      stav.cas += v.aiMs;
+      odpoved = odpovedAi_(nalezy);
+    } else {
+      const dotaz = decodeURIComponent(url.split('&q=')[1]);
+      poradi.push('nominatim');
+      dotazy.push(dotaz);
+      stav.cas += v.nominatimMs || 0;
+      odpoved = v.nominatim ? v.nominatim(dotaz, f) : NOMINATIM_BOD(49.1, 16.1);
+    }
+    return { getResponseCode: () => odpoved.code, getContentText: () => JSON.stringify(odpoved.body) };
+  } };
+  f.ctx.SpreadsheetApp.flush = () => { poradi.push('flush'); };
+  const mail = f.ctx.MailApp.sendEmail;
+  f.ctx.MailApp.sendEmail = (...a) => { poradi.push('notifikace'); return mail(...a); };
+  return Object.assign(f, { stav, poradi, dotazy });
+}
+const denniRadky_ = (f) => f.kontroly.rows.filter(rad => rad[1] === 'denní kontrola');
+
+test('v3.70 (#100): jeVRozpoctuKontroly_ – hranice 270 s: těsně pod ano, přesně na limitu a nad ne', () => {
+  assert.equal(r.jeVRozpoctuKontroly_(0), true);
+  assert.equal(r.jeVRozpoctuKontroly_(270 * S_ - 1), true);
+  assert.equal(r.jeVRozpoctuKontroly_(270 * S_), false);
+  assert.equal(r.jeVRozpoctuKontroly_(400 * S_), false);
+});
+
+test('v3.70 (#100): sestavPoznamkuCasu_ – časy fází v sekundách, zkrácení jen když nastalo', () => {
+  const casy = { ai: 123400, zapis: 8600, souradnice: 40000, celkem: 175000 };
+  assert.equal(r.sestavPoznamkuCasu_(casy, false, 0),
+    'Časy: AI 123 s, zápis akcí 9 s, souřadnice 40 s, celkem od startu 175 s.');
+  assert.match(r.sestavPoznamkuCasu_(casy, true, 7), /175 s\. Zkráceno časovým rozpočtem, nedohledané souřadnice: 7\.$/);
+});
+
+test('v3.70 (#100): dailyCheck v rozpočtu – notifikace před souřadnicemi, jeden řádek s časy fází, bez „zkráceno“', () => {
+  const f = kontrolaSHodinami_({ mista: ['Klub A', 'Klub B'], starsi: ['Zámek C'], aiMs: 40 * S_, nominatimMs: 2 * S_ });
+  const zapis = f.ctx.upsertEvents_;
+  f.ctx.upsertEvents_ = (...a) => { f.stav.cas += 5 * S_; return zapis(...a); };
+  f.ctx.dailyCheck();
+  assert.equal(f.poradi.join(' > '), 'ai > flush > notifikace > nominatim > nominatim > nominatim');
+  assert.match(f.dotazy[2], /^Zámek C/, 'starší místa až po nálezech');
+  const radky = denniRadky_(f);
+  assert.equal(radky.length, 1);
+  assert.match(radky[0][10], /^Automatický běh přes Anthropic API \(claude-sonnet-5-5\)\. Časy: AI 40 s, zápis akcí 5 s, souřadnice 6 s, celkem od startu 51 s\.$/);
+  assert.doesNotMatch(f.ctx.__odeslaneEmaily[0].telo, /Zkráceno/);
+});
+
+test('v3.70 (#100): rozpočet vyčerpaný už po AI – akce, záznam i notifikace proběhnou, Nominatim se nezavolá, obojí hlásí zkrácení', () => {
+  const f = kontrolaSHodinami_({ mista: ['Klub A', 'Klub B'], starsi: ['Zámek C'], aiMs: 270 * S_ });
+  f.ctx.dailyCheck();
+  assert.equal(f.dotazy.length, 0);
+  assert.equal(f.akce.rows.length, 4, 'hlavička, starší akce a 2 nálezy');
+  assert.equal(denniRadky_(f).length, 1);
+  assert.match(denniRadky_(f)[0][10], /Zkráceno časovým rozpočtem, nedohledané souřadnice: 3\.$/, 'každé místo jen jednou');
+  assert.equal(f.ctx.__odeslaneEmaily.length, 1);
+  assert.match(f.ctx.__odeslaneEmaily[0].telo, /Zkráceno: běh vyčerpal časový rozpočet/);
+});
+
+test('v3.70 (#100): vyčerpaný rozpočet bez chybějících míst se v záznamu i notifikaci také uvede', () => {
+  const f = kontrolaSHodinami_({ mista: ['Sál'], aiMs: 300 * S_ });   // Sál|Brno je v cache fixture
+  f.ctx.dailyCheck();
+  assert.match(denniRadky_(f)[0][10], /Zkráceno časovým rozpočtem, nedohledané souřadnice: 0\.$/);
+  assert.match(f.ctx.__odeslaneEmaily[0].telo, /Zkráceno/);
+});
+
+test('v3.70 (#100): rozpočet dojde uprostřed nálezů – další místo nezačne, záznam uvede počet, notifikace už odešla bez zkrácení', () => {
+  // 230 s po AI: místa začínají v 230 a 250 s, třetí by začalo přesně v 270 s
+  const f = kontrolaSHodinami_({ mista: ['Klub A', 'Klub B', 'Klub C', 'Klub D'], aiMs: 230 * S_, nominatimMs: 20 * S_ });
+  f.ctx.dailyCheck();
+  assert.equal(f.dotazy.length, 2);
+  assert.match(denniRadky_(f)[0][10], /souřadnice 40 s, celkem od startu 270 s\. Zkráceno časovým rozpočtem, nedohledané souřadnice: 2\.$/);
+  assert.doesNotMatch(f.ctx.__odeslaneEmaily[0].telo, /Zkráceno/);
+});
+
+test('v3.70 (#100): rozpočet dojde až u starších míst – nálezy se dohledají, zbytek starších se započítá', () => {
+  const f = kontrolaSHodinami_({ mista: ['Klub A'], starsi: ['Zámek C', 'Zámek D', 'Zámek E'], aiMs: 230 * S_, nominatimMs: 20 * S_ });
+  f.ctx.dailyCheck();
+  assert.equal(f.dotazy.map(d => d.split(',')[0]).join('|'), 'Klub A|Zámek C');
+  assert.match(denniRadky_(f)[0][10], /nedohledané souřadnice: 2\.$/);
+});
+
+test('v3.70 (#100): rozpočet běží od startu dailyCheck, ne až od volání AI (e-mailové tipy se počítají)', () => {
+  const f = kontrolaSHodinami_({ mista: ['Klub A'], aiMs: 100 * S_, startCas: 1000 * S_ });
+  f.ctx.zpracovatEmailTipy_ = () => { f.stav.cas += 170 * S_; return { celkem: 0, ok: 0, chyba: 0, nelzeOverit: 0 }; };
+  f.ctx.dailyCheck();
+  assert.equal(f.dotazy.length, 0, '170 + 100 = 270 s');
+  assert.match(denniRadky_(f)[0][10], /AI 100 s, .*celkem od startu 270 s/);
+});
+
+test('v3.70 (#100): regrese 6. 12. – ukončení uprostřed geokódování: akce, záznam a notifikace už existují a jsou uložené', () => {
+  const f = kontrolaSHodinami_({
+    mista: ['Klub A'], aiMs: 123 * S_,
+    nominatim: (dotaz, fix) => {
+      fix.pri = { akce: fix.akce.rows.length, zaznamu: denniRadky_(fix).length, emailu: fix.ctx.__odeslaneEmaily.length,
+        flush: fix.poradi.includes('flush'), znacka: fix.ctx.__props.BEH_DENNI_KONTROLA };
+      return NOMINATIM_BOD(49.1, 16.1);
+    },
+  });
+  f.ctx.dailyCheck();
+  assert.equal(f.pri.akce, 2);
+  assert.equal(f.pri.zaznamu, 1, 'watchdog záznam najde i po tvrdém ukončení');
+  assert.equal(f.pri.emailu, 1);
+  assert.equal(f.pri.flush, true);
+  assert.equal(f.pri.znacka, '0', 'značka se startem běhu existuje, další běh by ukončení ohlásil');
+  assert.equal('BEH_DENNI_KONTROLA' in f.ctx.__props, false, 'po doběhnutí se smaže');
+});
+
+test('v3.70 (#100): dailyCheck – nedoběhnutý předchozí běh se nahlásí a nový proběhne', () => {
+  const f = kontrolaSHodinami_({ mista: ['Sál'], aiMs: 40 * S_ });
+  f.ctx.__props.BEH_DENNI_KONTROLA = '1000';
+  f.ctx.dailyCheck();
+  const hlaseni = f.kontroly.rows.filter(rad => rad[1] === 'běh ukončen limitem');
+  assert.equal(hlaseni.length, 1);
+  assert.equal(hlaseni[0][2], 'denní kontrola');
+  assert.equal(denniRadky_(f).length, 1);
+  assert.match(denniRadky_(f)[0][10], /Časy:/, 'poznámka patří k řádku kontroly, ne k hlášení');
+});
+
+test('v3.70 (#100): místo, které Nominatim nenašel, se v témže běhu nezkouší podruhé', () => {
+  const f = kontrolaSHodinami_({ mista: ['Neznámo'], aiMs: 40 * S_, nominatim: () => ({ code: 200, body: [] }) });
+  f.ctx.dailyCheck();
+  assert.equal(f.dotazy.length, 1, 'nález je i v AKCE, ale dohledání starších ho už přeskočí');
+  assert.doesNotMatch(denniRadky_(f)[0][10], /Zkráceno/, 'nenalezené místo není zkrácení');
+});
+
+test('v3.70 (#100): mimořádná kontrola má rozpočet od svého startu a starší místa nedohledává', () => {
+  const f = kontrolaSHodinami_({ mista: ['Klub A'], starsi: ['Zámek C'], aiMs: 40 * S_, startCas: 1000 * S_ });
+  f.ctx.runCheck_('mimořádná kontrola (menu)');
+  assert.equal(f.dotazy.map(d => d.split(',')[0]).join('|'), 'Klub A');
+  assert.match(f.kontroly.rows[1][10], /celkem od startu 40 s\.$/);
+});
+
+test('v3.70 (#100): chyba čtení souřadnic nebo doplnění poznámky kontrolu neshodí, záznam a notifikace zůstanou', () => {
+  const cteni = kontrolaSHodinami_({ mista: ['Klub A'], aiMs: 40 * S_ });
+  cteni.ctx.readSouradnice_ = () => { throw new Error('Sheets nedostupné'); };
+  cteni.ctx.dailyCheck();
+  assert.match(denniRadky_(cteni)[0][10], /Časy: AI 40 s/);
+
+  const poznamka = kontrolaSHodinami_({ mista: ['Sál'], aiMs: 40 * S_ });
+  poznamka.ctx.sestavPoznamkuCasu_ = () => 'x';
+  const getRange = poznamka.kontroly.getRange.bind(poznamka.kontroly);
+  poznamka.kontroly.getRange = (radek, sloupec, ...a) => {
+    if (sloupec === 11) throw new Error('Sheets nedostupné');
+    return getRange(radek, sloupec, ...a);
+  };
+  poznamka.ctx.dailyCheck();
+  assert.match(denniRadky_(poznamka)[0][10], /^Automatický běh/);
+  assert.equal(poznamka.ctx.__odeslaneEmaily.map(m => m.predmet).join('|'), 'Denní kontrola dokončena');
+});
+
+test('v3.70 (#100): prepocitatPocasi – souřadnice se dohledají před počasím, po 120 s další místo nezačne', () => {
+  const f = kontrolaSHodinami_({ mista: [], starsi: ['Zámek C', 'Zámek D', 'Zámek E'], aiMs: 0, nominatimMs: 60 * S_, startCas: 500 * S_ });
+  f.ctx.aktualizujPocasi_ = (ss) => { assert.equal(ss, f.ss); f.poradi.push('pocasi'); };
+  f.ctx.prepocitatPocasi();
+  assert.equal(f.poradi.join(' > '), 'nominatim > nominatim > pocasi');
+  assert.equal(f.dotazy.map(d => d.split(',')[0]).join('|'), 'Zámek C|Zámek D');
+});

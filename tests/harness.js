@@ -138,6 +138,7 @@ function nactiRadar(volby = {}) {
     },
     SpreadsheetApp: {
       getActiveSpreadsheet: () => volby.ss || ({ getUrl: () => 'https://sheet.example/test' }),
+      flush: () => {},   // v3.70 (#100): zápisy ve stubu jsou okamžité
     },
     // v3.26: stub CacheService – vždy přítomný (jako MailApp/PropertiesService),
     // ať existující testy funkcí, co teď cache i invalidují, nemusí nic navíc

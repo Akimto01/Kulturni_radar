@@ -120,7 +120,7 @@ Správu boardu a BACKLOGu pro všechna issues (nejen bug) hlídá druhý skript 
 | [#79](https://github.com/Akimto01/Kulturni_radar/issues/79) | Zprávy z RF testu kontaktního formuláře se zpracovávají jako e-mailové tipy | S4 | P3 | Živá kontrola | Uzavřený |
 | [#96](https://github.com/Akimto01/Kulturni_radar/issues/96) | Vodorovný posun na mobilu (výběr města přesahuje okraj) | S4 | P2 | Živá kontrola | Uzavřený |
 | [#99](https://github.com/Akimto01/Kulturni_radar/issues/99) | Profily: zápisy a čtení označení nejsou chráněné přihlášením | S1 | P2 | Analýza nebo review | Uzavřený |
-| [#100](https://github.com/Akimto01/Kulturni_radar/issues/100) | Denní kontrola 6. 12. 2026 neproběhla (watchdog) | S3 | P2 | Monitoring nebo samotest | Potvrzený |
+| [#100](https://github.com/Akimto01/Kulturni_radar/issues/100) | Denní kontrola 6. 12. 2026 neproběhla (watchdog) | S3 | P2 | Monitoring nebo samotest | Ověřuje se |
 | [#101](https://github.com/Akimto01/Kulturni_radar/issues/101) | Podkategorie v bočním panelu nejdou na nízkém desktopovém okně kliknout myší (pod okrajem okna, pod mapou) | S3 | P2 | Živá kontrola | Potvrzený |
 | [#102](https://github.com/Akimto01/Kulturni_radar/issues/102) | Úvodní načtení volá backend postupně (meta, events, places), karty naskočí až po 4–7 s | S4 | P3 | Živá kontrola | Potvrzený |
 
