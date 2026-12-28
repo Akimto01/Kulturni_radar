@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Kulturní radar Index.html v3.71 – náhledový obrázek pro sociální sítě (og:image, twitter:image) -->
+<!-- Kulturní radar Index.html v3.72 – boční panel jde posunout i v nízkém okně a mapa ho nepřekrývá (#101) -->
 <html lang="cs">
 <head>
 <meta charset="utf-8">
@@ -197,7 +197,12 @@
      query níže (sloupec vpravo přes #layout, order). v3.40: na mobilu
      stejné skládací chování jako #kalendar-panel – výchozí zavřeno,
      otevírá #mapa-toggle v hlavičce, nezávisle na kalendáři. */
-  #mapa-panel { display: none; padding: 10px 16px 0; }
+  #mapa-panel {
+    display: none; padding: 10px 16px 0;
+    /* v3.72 (#101): Leaflet má vrstvy se z-index až 1000; vlastní stacking
+       context je drží uvnitř, ať mapa při posunu nepřekryje připnuté lišty. */
+    isolation: isolate;
+  }
   #mapa-panel.otevreno { display: block; }
   #mapa {
     height: 350px;
@@ -673,15 +678,26 @@
     }
     #kat-sidebar {
       order: 1;
-      flex: 0 0 200px;
-      padding: 20px 12px 20px 0;
+      /* v3.72: 4 px vlevo navíc (a záporný margin), ať overflow neořízne
+         obrys chipu při ovládání klávesnicí; obsah zůstává na svém místě */
+      flex: 0 0 204px;
+      margin-left: -4px;
+      padding: 20px 12px 20px 4px;
       background: transparent;
       border-bottom: none;
       border-right: 1px solid #e0ddd6;
       position: sticky;
       /* v3.42: navazuje pod celý sticky stack (header + #controls +
          #controls-oznaceni), dřív napevno 16px */
-      top: calc(var(--h-header) + var(--h-controls) + var(--h-oznaceni) + 16px);
+      --panel-top: calc(var(--h-header) + var(--h-controls) + var(--h-oznaceni) + 16px);
+      top: var(--panel-top);
+      /* v3.72: tooltip kalendáře (uvnitř panelu) nad mapu, pořád pod lištami (58+) */
+      z-index: 1;
+      /* v3.72 (#101): panel vyšší než okno se posouvá sám, dřív byly spodní
+         podkategorie a kalendář pod okrajem okna mimo dosah myši */
+      max-height: calc(100vh - var(--panel-top) - 16px);
+      overflow-y: auto;
+      scrollbar-width: thin;
     }
     #kat-sidebar .chips { flex-direction: column; align-items: stretch; }
     #kat-sidebar .chip { text-align: left; }
@@ -775,7 +791,7 @@
   /* v3.36/v3.37: úzký desktop (900–1359px) – mapa jako postranní panel by tu
      ukrajovala sloupce karet oproti stavu BEZ mapy (viz přepočet v3.36).
      Řešení: sidebar+main zůstanou 2sloupcé jako předtím, mapa se posune
-     pod ně na celou šířku (flex-basis 100% ji na `flex-wrap: wrap`
+     pod ně na celou šířku vedle panelu (flex-basis ji na `flex-wrap: wrap`
      kontejneru vynutí na vlastní řádek). main navíc omezen na max. 2
      sloupce (656px = 2×320px + gap) – bez stropu by main sám od sebe
      naskočil na 3 sloupce dřív, než končí tohle pásmo, a hned na
@@ -783,7 +799,9 @@
      mřížky ukrajuje místo) – strop drží počet sloupců plynulý. */
   @media (min-width: 900px) and (max-width: 1359px) {
     #layout { flex-wrap: wrap; }
-    #mapa-panel { flex: 1 1 100%; padding: 20px 0 0; }
+    /* v3.72 (#101): mapa začíná až vpravo od bočního panelu (200px + mezera
+       24px). Připnutý panel po ní při posunu klouzal a jedno druhé překrývalo. */
+    #mapa-panel { flex: 1 1 calc(100% - 224px); margin-left: 224px; padding: 20px 0 0; }
     main { max-width: 656px; }
   }
 

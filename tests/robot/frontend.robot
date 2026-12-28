@@ -43,6 +43,24 @@ ${JS_ZUZUJICI_PODKATEGORIE}    (el) => { const karty = [...el.ownerDocument.quer
 ...    ? karty.filter((k) => k.dataset.podkat.split('|').includes(p)).length : 0;
 ...    if (n >= 1 && n < vsech) return { podkat: p, ocekavany: n, pocet_kategorie: vsech }; }
 ...    return null; }
+# #101: počká, až se prvek přestane hýbat (posun panelu nebo stránky), a vrátí jeho
+# střed a to, jestli na něm opravdu leží (elementFromPoint), ne třeba mapa.
+# Hodnoty RF spojí mezerou, proto bez komentářů // uvnitř.
+${JS_STRED_NAVRCHU}    (el) => (async () => { const doc = el.ownerDocument;
+...    const snimek = () => new Promise((r) => requestAnimationFrame(r));
+...    let r = el.getBoundingClientRect(), klid = 0;
+...    for (let i = 0; i < 300 && klid < 10; i++) { await snimek(); const n = el.getBoundingClientRect();
+...    klid = n.top === r.top && n.left === r.left ? klid + 1 : 0; r = n; }
+...    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+...    const t = doc.elementFromPoint(x, y);
+...    const m = doc.getElementById('mapa').getBoundingClientRect();
+...    return { x, y, navrchu: t === el, prvek: t ? (t.id || t.className || t.tagName) : 'nic (mimo okno)',
+...    u_mapy: m.top < y && y < m.bottom }; })()
+# #101: posune stránku tak, aby střed mapy byl ve výšce prvku (připnutý panel drží místo).
+${JS_MAPA_K_PRVKU}    (el) => { const doc = el.ownerDocument;
+...    const r = el.getBoundingClientRect(), m = doc.getElementById('mapa').getBoundingClientRect();
+...    doc.defaultView.scrollBy({ top: m.top + m.height / 2 - (r.top + r.height / 2), behavior: 'instant' }); }
+${POSLEDNI_PODKATEGORIE}    \#podkat-chips .chip:last-child
 # #77: test „Popup pinu u okraje mapy zůstane otevřený po automatickém posunu“.
 # Hodnoty RF spojí mezerou, proto bez komentářů // uvnitř.
 ${JS_POPUP_U_OKRAJE}    (mapa) => (async () => {
@@ -1260,7 +1278,66 @@ Na mobilu se stránka nedá posunout vodorovně (v3.69)
     360    800
     412    915
 
+V nízkém okně jde kliknout i na poslední podkategorii (v3.72)
+    [Tags]    ui    filtr    regrese
+    [Documentation]    Defekt #101: panel s kategoriemi byl vyšší než okno 1280×585, nešel
+    ...    posunout a poslední podkategorie ležely pod okrajem okna. Kolečko myši nad
+    ...    panelem ho musí posunout a skutečný klik na poslední podkategorii zapnout filtr.
+    ...    Bez `Click`, ten by prvek sám posunul do okna. Nic nezapisuje.
+    [Teardown]    Close Context    CURRENT
+    Otevřít radar v okně s podkategoriemi    1280    585
+    Posunout panel kategorií kolečkem na konec
+    Kliknout myší na poslední podkategorii a ověřit filtr
+
+Mapa po posunu stránky nepřekrývá podkategorie (v3.72)
+    [Tags]    ui    filtr    mapa    regrese
+    [Documentation]    Defekt #101: v pásmu 900 až 1359 px mapa při posunu stránky překryla
+    ...    připnutý panel a klik na podkategorii dostala mapa. Stránka se posune tak, aby
+    ...    mapa byla ve výšce poslední podkategorie; navrchu musí být chip a skutečný
+    ...    klik myší musí zapnout filtr. Nic nezapisuje.
+    [Teardown]    Close Context    CURRENT
+    Otevřít radar v okně s podkategoriemi    1280    700
+    Posunout panel kategorií kolečkem na konec
+    # Počká na konec posunu panelu, teprve pak se podle chipu posune stránka.
+    Evaluate JavaScript    ${POSLEDNI_PODKATEGORIE}    ${JS_STRED_NAVRCHU}
+    Evaluate JavaScript    ${POSLEDNI_PODKATEGORIE}    ${JS_MAPA_K_PRVKU}
+    ${stred}=    Evaluate JavaScript    ${POSLEDNI_PODKATEGORIE}    ${JS_STRED_NAVRCHU}
+    Should Be True    $stred['u_mapy']    msg=Příprava testu: mapa není ve výšce poslední podkategorie (${stred})
+    Kliknout myší na poslední podkategorii a ověřit filtr
+
 *** Keywords ***
+Otevřít radar v okně s podkategoriemi
+    [Documentation]    Defekt #101: otevře radar bez přihlášení ve vlastním okně dané velikosti a zapne
+    ...    první kategorii, která má podkategorie (podle dat, ne natvrdo). Bez ní Skip.
+    [Arguments]    ${sirka}    ${vyska}
+    New Context    viewport={'width': ${sirka}, 'height': ${vyska}}
+    New Page    ${SITE_URL}
+    Wait For Condition    Element Count    .karta    >    0    timeout=20s
+    ${kategorie}=    Kategorie ve filtru
+    ${dvojice}=    Najít dvojici kategorie a podkategorie podle dat    ${kategorie}
+    Skip If    $dvojice is None    Žádná kategorie s podkategorií, která zužuje výběr
+
+Posunout panel kategorií kolečkem na konec
+    [Documentation]    Defekt #101: kolečko myši nad bočním panelem, jako skutečný uživatel.
+    ${panel}=    Get BoundingBox    \#kat-sidebar
+    Mouse Move    ${{ $panel['x'] + 100 }}    ${{ $panel['y'] + 100 }}
+    Mouse Wheel    0    2000
+
+Kliknout myší na poslední podkategorii a ověřit filtr
+    [Documentation]    Defekt #101: střed poslední podkategorie musí být v okně a navrchu, klik myší
+    ...    na jeho souřadnice ji zapne a zbydou jen její karty (počet podle `data-podkat`
+    ...    spočítaný před klikem).
+    ${stred}=    Evaluate JavaScript    ${POSLEDNI_PODKATEGORIE}    ${JS_STRED_NAVRCHU}
+    Should Be True    $stred['navrchu']
+    ...    msg=Poslední podkategorie není dosažitelná myší, na jejím místě je: ${stred}[prvek]
+    ${ocekavany}=    Evaluate JavaScript    ${POSLEDNI_PODKATEGORIE}
+    ...    (el) => [...document.querySelectorAll('.karta')].filter((k) => (k.dataset.podkat || '').split('|').includes(el.dataset.kat)).length
+    Mouse Button    click    ${stred}[x]    ${stred}[y]
+    Wait For Elements State    \#podkat-chips .chip.active    visible    timeout=5s
+    Get Element Count    ${POSLEDNI_PODKATEGORIE}    ==    1
+    Get Classes    ${POSLEDNI_PODKATEGORIE}    contains    active
+    Get Element Count    .karta    ==    ${ocekavany}
+
 Kliknout na pin ve viditelné části mapy
     [Documentation]    Issue 77: předchozí testy přiblíží mapu na vybraný pin (flyTo), takže
     ...    pin nth=0 může ležet mimo viditelnou část mapy a klik na něj zachytí

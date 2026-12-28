@@ -1,5 +1,16 @@
 # Changelog
 
+## Index.html v3.72: boční panel jde posunout a mapa ho nepřekrývá (#101) – 28. 12. 2026
+### Chyba
+- Na nízkém desktopovém okně (např. 1280×585) byl připnutý panel s kategoriemi vyšší než okno a nešel posunout. Poslední podkategorie a kalendář ležely pod okrajem okna. V pásmu 900 až 1359 px navíc panel při posunu stránky překryla mapa a klik na podkategorii dostala ona.
+### Změněno
+- **Index.html v3.72** (backend beze změny, nasazuje se jen přes Cloudflare Pages): panel má od 900 px výšku nejvýš do konce okna a posouvá se sám (kolečkem i posuvníkem).
+- **Mapa v pásmu 900 až 1359 px** začíná až vpravo od panelu, je tedy o 224 px užší. Od 1360 px (třetí sloupec) a na mobilu je rozložení stejné.
+- **Vrstvy mapy** (Leaflet, z-index až 1000) zůstávají uvnitř `#mapa-panel` (`isolation: isolate`). Panel má `z-index: 1`, takže tooltip kalendáře je nad mapou a pod připnutými lištami.
+### Testy
+- **RF frontend** (55 → 57, tag `regrese`): „V nízkém okně jde kliknout i na poslední podkategorii (v3.72)“ (1280×585) a „Mapa po posunu stránky nepřekrývá podkategorie (v3.72)“ (1280×700). Klikají skutečnou myší na souřadnice, protože `Click` si prvek sám posune do okna a chybu by neukázal. Nic nezapisují.
+- Docs: README (počty testů), DEFEKTY.
+
 ## Backend v3.71: fáze běhu denní kontroly v hlášení o nedoběhnutí (#100) – 28. 12. 2026
 ### Oprava popisu příčiny z v3.70
 - U výpadku 6. 12. je jistá jen délka běhu (AI 2:03, pak přes 4 minuty do limitu). Že čas spotřebovalo dohledávání souřadnic, doložené není. V AKCE ani v SOUŘADNICÍCH není z 6. a 13. 12. po denní kontrole Brna žádná stopa. Jestli uvázl zápis do AKCE, nebo se po tvrdém ukončení ztratily nezapsané změny (Apps Script zápisy dávkuje, v3.70 proto přidala `flush`), z dat rozhodnout nejde. Při dalším výpadku to ukáže fáze běhu.
