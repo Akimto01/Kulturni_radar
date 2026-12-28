@@ -233,6 +233,14 @@ ručně přes `-f run_id=<id>`, dokud artefakt neexpiruje (30 dní).
   (13. 11. 2026 třikrát). V CI se to neděje. Od 16. 11. 2026 lokální frontend běhy na Windows spolehlivě nedobíhají:
   frontend ověřovat rovnou v CI (`gh workflow run rf-tests.yml --ref main`), lokálně jen API smoke
   (`robot --include smoke --outputdir <nový adresář> tests/robot/api.robot`).
+- **Lokální API smoke potřebuje limit aspoň 280 s** (28. 12. 2026): test „Events vrací akce s validními českými datumy“
+  volá API postupně pro všechny profily (31 profilů, 136 s; celý smoke 2 min 26 s). S `timeout 100` skončí uprostřed
+  s exit 124 a vypadá jako uváznutí.
+- **`[Documentation]` nesmí začínat křížkem** (28. 12. 2026, #101): `[Documentation]    #101: …` bere RF jako komentář
+  a dokumentace zůstane prázdná. Psát „Defekt #101: …“. Dry run to nehlásí, lint ano (COM02, LEN12).
+- **Apps Script dávkuje zápisy do Sheets, Script Properties ne.** Při tvrdém ukončení limitem 6 min se nezapsané změny
+  v Sheets ztratí, proto před rizikovou fází `SpreadsheetApp.flush()`. Stav běhu, který má přežít ukončení, ukládat do
+  Script Properties (vzor `BEH_<klíč>_FAZE`, backend v3.71, #100).
 - **Testy mapy** nesmí počítat se stavem mapy z předchozího testu: po `flyTo` může být pin `nth=0` mimo viditelnou
   část a klik zachytí hlavička. Klikat přes klíčové slovo „Kliknout na pin ve viditelné části mapy“. Na konec pohybu
   mapy čekat přes klid podpisu (transform panelu a pozice pinů), ne přes třídu `leaflet-zoom-anim`, kterou `flyTo`
@@ -721,6 +729,10 @@ změny frontendu musí commit + push proběhnout PŘED živými RF testy. Po
 pushi počkat, až https://kulturniradar.cz obsahuje komentář s novou verzí
 (`curl -sL https://kulturniradar.cz | grep -q "Index.html vX.YY"`,
 typicky do 1 min), teprve pak RF.
+Po merge do main rozhoduje verze na kulturniradar.cz, ne check „Cloudflare Pages“: po
+`--ff-only` má main stejné SHA jako větev, takže zelený check může patřit ještě náhledu
+větve (28. 12. 2026, v3.72: check zelený, doména vracela v3.71 ještě po 100 s). Vlastní
+doména se navíc může přepnout až chvíli po `kulturni-radar-294.pages.dev`.
 
 ### Časté doladění po living testu
 Session 8. 8. ukázala vzorec: první verze funkce → živý test → menší
